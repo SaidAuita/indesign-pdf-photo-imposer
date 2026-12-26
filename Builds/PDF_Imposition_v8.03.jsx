@@ -1,0 +1,4891 @@
+#target indesign
+// ============================================================================
+// PDF_Imposition.jsx — Fast PDF & Folder (PDF + Raster Images) Imposition
+// Version: v8.03
+// Author: Said Auita (https://github.com/SaidAuita/adobe-indesign-pdf-imposition)
+// More Tools: https://ph-cu-s.com/tools
+// ============================================================================
+
+var SCRIPT_VERSION = "v8.03";
+
+(function () {
+    // ------------------------------------------------------------------------
+    // 1. LIGHTWEIGHT JSON PARSER / STRINGIFIER (EXTENDSCRIPT ES3 SAFE)
+    // ------------------------------------------------------------------------
+    var JSONLite = {
+        stringify: function (obj) {
+            if (obj === null || obj === undefined) return "null";
+            var t = typeof obj;
+            if (t === "number") return isFinite(obj) ? String(obj) : "null";
+            if (t === "boolean") return obj ? "true" : "false";
+            if (t === "string") {
+                return '"' + obj
+                    .replace(/\\/g, "\\\\")
+                    .replace(/"/g, '\\"')
+                    .replace(/\r/g, "\\r")
+                    .replace(/\n/g, "\\n")
+                    .replace(/\t/g, "\\t") + '"';
+            }
+            if (obj instanceof Array) {
+                var arr = [];
+                for (var i = 0; i < obj.length; i++) arr.push(JSONLite.stringify(obj[i]));
+                return "[" + arr.join(",") + "]";
+            }
+            if (t === "object") {
+                var pairs = [];
+                for (var k in obj) {
+                    if (obj.hasOwnProperty(k) && typeof obj[k] !== "function" && obj[k] !== undefined) {
+                        pairs.push(JSONLite.stringify(String(k)) + ":" + JSONLite.stringify(obj[k]));
+                    }
+                }
+                return "{" + pairs.join(",") + "}";
+            }
+            return "null";
+        },
+        parse: function (str) {
+            if (!str || typeof str !== "string") return null;
+            var s = str.replace(/^\uFEFF/, "").replace(/^\s+|\s+$/g, "");
+            if (!s) return null;
+            return eval("(" + s + ")");
+        }
+    };
+
+    function parseNum(val, fallback) {
+        if (typeof val === "number") return isNaN(val) ? (fallback || 0) : val;
+        if (typeof val === "string") {
+            var v = parseFloat(val.replace(/,/g, ".").replace(/^\s+|\s+$/g, ""));
+            return isNaN(v) ? (fallback || 0) : v;
+        }
+        return fallback || 0;
+    }
+
+    function fmtNum(val, dec) {
+        var d = (dec !== undefined) ? dec : 1;
+        var f = Math.pow(10, d);
+        return String(Math.round(val * f) / f);
+    }
+
+    function mmToIn(val, decimals) {
+        var factor = Math.pow(10, decimals !== undefined ? decimals : 3);
+        return Math.round((val / 25.4) * factor) / factor;
+    }
+
+    function inToMm(val, decimals) {
+        var factor = Math.pow(10, decimals !== undefined ? decimals : 1);
+        return Math.round((val * 25.4) * factor) / factor;
+    }
+
+    function fmtLoc(template) {
+        var s = String(template || "");
+        for (var i = 1; i < arguments.length; i++) {
+            s = s.split("{" + (i - 1) + "}").join(String(arguments[i]));
+        }
+        return s;
+    }
+
+    // ------------------------------------------------------------------------
+    // 2. LOCALIZATION (10 LANGUAGES: RU, EN, DE, FR, ES, IT, PT, PL, ZH, JA)
+    //    ZERO 4-BYTE EMOJIS (BMP ONLY)
+    // ------------------------------------------------------------------------
+    var LANG_LIST = [
+        { code: "ru", name: "Русский" },
+        { code: "en", name: "English" },
+        { code: "de", name: "Deutsch" },
+        { code: "fr", name: "Français" },
+        { code: "es", name: "Español" },
+        { code: "it", name: "Italiano" },
+        { code: "pt", name: "Português" },
+        { code: "pl", name: "Polski" },
+        { code: "zh", name: "中文 (简体)" },
+        { code: "ja", name: "日本語" }
+    ];
+
+    var LOC = {
+        ru: {
+            title: "PDF & Folder Imposition " + SCRIPT_VERSION + " — Быстрый спуск PDF и папок с макетами",
+            unit_mm: "мм",
+            unit_in: "in",
+            lbl_units: "Единицы:",
+            lbl_lang: "Язык:",
+            pnl_presets: "★ Рабочие пресеты спуска — вызов в 1 клик",
+            lbl_preset: "Пресет:",
+            btn_preset_save: "+ Записать...",
+            btn_preset_upd: "↻ Обновить",
+            btn_preset_pin: "★ В слот 1",
+            tip_preset_del: "Удалить выбранный пресет",
+            slot_empty: "+ Слот ",
+            pnl_source: "1. Источник макетов (Многостраничный PDF или Папка с PDF / картинками)",
+            rdo_pdf: "Один PDF-файл",
+            rdo_folder: "Папка (PDF + JPG/PNG/TIF/PSD/AI)",
+            btn_browse_pdf: "Выбрать PDF...",
+            btn_browse_dir: "Выбрать папку...",
+            btn_rescan: "↻",
+            tip_rescan: "Пересканировать выбранный файл или папку",
+            btn_check: "✓ Проверить все",
+            tip_check: "Проверить все файлы в папке на целостность и совпадение размеров",
+            no_source_pdf: "PDF-файл не выбран — нажмите «Выбрать PDF...»",
+            no_source_dir: "Папка не выбрана — нажмите «Выбрать папку...»",
+            pnl_scheme: "2. Схема раскладки и двусторонняя печать",
+            lbl_scheme: "Раскладка:",
+            schemes: [
+                "1. Постранично подряд (1, 2, 3, 4...)",
+                "2. Комплектами — повтор на весь лист (Step & Repeat)",
+                "3. Комплектами — сквозная стопа (Cut & Stack)"
+            ],
+            short_schemes: ["Постранично", "Повтор комплектами", "Сквозная стопа"],
+            lbl_sides: "Печать:",
+            sides: [
+                "4+0 (Односторонний)",
+                "4+4 (Пары Лицо/Оборот: 1-2, 3-4...)",
+                "4+4 (Общий оборот: последняя стр./файл)"
+            ],
+            chk_rot_back: "Оборот 180°",
+            lbl_copies: "Копий каждого:",
+            lbl_total_items: "Полос в работу:",
+            pnl_card: "3. Размер ячейки макета (с вылетами) и масштабирование",
+            lbl_card_w: "Ячейка W:",
+            lbl_card_h: "× H:",
+            btn_from_src: "Из файла",
+            tip_from_src: "Подставить размер из выбранного PDF или 1-го файла папки",
+            lbl_photo_presets: "Фото (+вылет):",
+            lbl_photo_bleed_tag: "(+2×{0} {1} вылет)",
+            tip_photo_preset: "Обрезной {0}×{1} {4} + вылеты (2×{2}) = ячейка {3} {4}",
+            lbl_fit: "Вписывание:",
+            fits: [
+                "Заполнить пропорционально (Fill)",
+                "Вписать целиком без обрезки (Fit)",
+                "С безопасным отступом (Inset)",
+                "100% без масштаба (По центру)"
+            ],
+            lbl_inset: "Отступ:",
+            lbl_autorot: "Автоповорот:",
+            autorots: ["Против часовой (–90°)", "По часовой (+90°)", "Выкл (0°)"],
+            pnl_sheet: "4. Печатный лист, сетка и метки реза",
+            lbl_sheet_w: "Лист W:",
+            lbl_sheet_h: "H:",
+            chk_auto_grid: "Авто-сетка",
+            lbl_cols: "Кол.:",
+            lbl_rows: "× Стр.:",
+            btn_auto_grid: "⚡ Авто",
+            lbl_gaps: "Зазор Г/В:",
+            lbl_margins: "Поля X/Y:",
+            btn_center: "Центр",
+            chk_marks: "Метки реза",
+            lbl_bleed: "Вылет:",
+            tip_bleed_preset: "Вылет: {0} мм",
+            lbl_offset: "Отступ:",
+            lbl_mark_len: "Длина:",
+            lbl_mark_wt: "Толщ.:",
+            chk_slug: "Инфо-слаг",
+            lbl_theme: "Тема превью:",
+            themes: ["Темная", "Светлая"],
+            btn_flip_sheet: "⇄ Лист W↔H",
+            btn_cancel: "Закрыть",
+            btn_impose: "► СПУСТИТЬ НА ЛИСТ",
+            nav_sheet: "Лист ",
+            nav_of: " из ",
+            nav_front: "Сторона 1 (Лицо)",
+            nav_back: "Сторона 2 (Оборот)",
+            default_presets: [
+                "Визитка 94×54 SRA3 (Авто)",
+                "Фото 10×15 (+2мм) SRA3",
+                "Комплекты А5 152×214 SRA3 4+4",
+                "Стопа А6 109×152 SRA3 (Cut&Stack)"
+            ],
+            err_dims_zero: "Размеры ячейки и печатного листа должны быть больше 0!",
+            err_bleed_neg: "Вылет не может быть отрицательным!",
+            err_bleed_exceeds: "Вылет ({0}×2) больше или равен размеру ячейки ({1}×{2})!",
+            err_inset_exceeds: "Отступ Inset превышает половину ячейки!",
+            warn_inset_lt_bleed: "Отступ Inset меньше вылета (останется под обрез)",
+            hint_flip_sheet: " (Поверните лист ⇄!)",
+            err_grid_overflow: "Сетка {0}×{1} ({2}×{3}) не помещается на лист {4}×{5} {6} (+{7}/+{8}){9}",
+            warn_marks_edge: "Метки реза ({0} {1}) частично выходят за край бумаги (поля {2}/{3})",
+            warn_odd_parity: "Нечётное число полос ({0}) в режиме 4+4 пар — последний оборот пустой",
+            warn_broken_files: "Битых/пустых файлов в папке: {0}",
+            warn_mixed_dims: "Разные размеры файлов в папке ({0} шт.) — будут вписаны по режиму «Вписывание»",
+            status_warn_sheets: "▲ {0}  |  Листов: {1}",
+            status_duplex_flats: " ({0} сторон 4+4)",
+            status_ok_summary: "✓ Сетка {0}×{1} ({2} на листе)  |  Поля: {3} / {4} {5}  |  Бумаги: {6} л.{7}",
+            prev_sheet_overflow: "▲ ВЫХОД ЗА ЛИСТ ({0}×{1} {2}): сетка {3}×{4}",
+            prev_sheet_info: "Печатный лист: {0} × {1} {2}  |  Поля: {3} / {4} {2}",
+            prev_cell_info: "Ячейка: {0}×{1} {2} (обрезной {3}×{4}, выл. {5})",
+            prev_grid_info: "Сетка: {0}×{1} ({2} мест)  |  {3}  |  Листов: {4}",
+            src_info_pdf: "ℹ Выберите PDF-файл для спуска (предпросмотр работает в демо-режиме)",
+            src_err_pdf: "▲ Не удалось прочитать PDF: {0}",
+            src_ok_pdf: "✓ PDF: {0}  |  Страниц: {1}  |  Размер (с выл.): {2} × {3} {4}",
+            src_info_dir: "ℹ Выберите папку с одностраничными PDF или растровыми файлами (JPG, PNG, TIF, PSD)",
+            src_err_dir_empty: "▲ В выбранной папке нет поддерживаемых файлов (PDF, JPG, PNG, TIF, PSD, AI)!",
+            src_dpi_note: " [авто 300 DPI из {0}×{1}px]",
+            src_raster_lbl: ", Растр: ",
+            src_pages_lbl: ", полос: ",
+            src_rot_lbl: ", ↻90°: ",
+            warn_better_orient: "Совет: поверните лист ⇄ — поместится {0} шт. вместо {1}!",
+            src_warn_dir: "▲ Файлов: {0} ({1}) | Отличаются/битые: {2} шт.",
+            src_ok_dir: "✓ Файлов: {0} ({1})  |  Размер: {2}×{3} {4}{5}",
+            dlg_select_pdf: "Выберите PDF-файл для спуска",
+            dlg_select_dir: "Выберите папку с одностраничными PDF или картинками (JPG/PNG/TIF/PSD)",
+            title_preflight: "Проверка файлов (Pre-Flight)",
+            msg_preflight_ok: "Проверка успешно завершена!\n\n• Всего файлов проверено: {0}\n• Всего полос к спуску: {1}\n• Битых файлов: 0\n• Расхождений по размеру: 0 (все файлы совпадают!)",
+            msg_preflight_broken: "Поврежденные/пустые файлы ({0}):\n  • {1}",
+            msg_preflight_mismatch: "Файлы другого размера ({0}):\n  • {1}",
+            msg_preflight_tip: "\nСовет: в режиме «Заполнить пропорционально (Fill)» или «Вписать (Fit)» они будут автоматически отмасштабированы под размер ячейки.",
+            prompt_preset_name: "Введите название рабочего пресета:",
+            confirm_preset_upd: "Обновить пресет «{0}» текущими настройками?",
+            confirm_preset_del: "Удалить пресет «{0}»?",
+            err_no_valid_dir: "В выбранной папке нет подходящих файлов для спуска!",
+            warn_impose_broken: "• Пропущено поврежденных файлов: {0}\n  {1}",
+            warn_impose_mismatch: "• Файлов другого размера: {0}\n  {1}",
+            confirm_impose_scale: "\nПродолжить спуск с масштабированием под ячейку?",
+            err_no_pages: "Источник не содержит страниц для спуска!",
+            title_preflight_err: "Ошибка Pre-Flight",
+            err_geom_prefix: "Ошибка геометрии спуска:\n\n• ",
+            confirm_warn_prefix: "Обратите внимание:\n\n• ",
+            confirm_warn_suffix: "\n\nПродолжить спуск?"
+        },
+        en: {
+            title: "PDF & Folder Imposition " + SCRIPT_VERSION + " — Fast PDF & Image Folder Imposition",
+            unit_mm: "mm",
+            unit_in: "in",
+            lbl_units: "Units:",
+            lbl_lang: "Lang:",
+            pnl_presets: "★ One-Click Imposition Job Presets",
+            lbl_preset: "Preset:",
+            btn_preset_save: "+ Save New...",
+            btn_preset_upd: "↻ Update",
+            btn_preset_pin: "★ Pin #1",
+            tip_preset_del: "Delete selected preset",
+            slot_empty: "+ Slot ",
+            pnl_source: "1. Artwork Source (Multi-Page PDF or Folder of PDFs / Raster Images)",
+            rdo_pdf: "Single PDF File",
+            rdo_folder: "Folder (PDF + JPG/PNG/TIF/PSD/AI)",
+            btn_browse_pdf: "Select PDF...",
+            btn_browse_dir: "Select Folder...",
+            btn_rescan: "↻",
+            tip_rescan: "Rescan selected PDF file or folder",
+            btn_check: "✓ Check Files",
+            tip_check: "Verify all files in folder for integrity and size consistency",
+            no_source_pdf: "No PDF selected — click 'Select PDF...'",
+            no_source_dir: "No folder selected — click 'Select Folder...'",
+            pnl_scheme: "2. Layout Scheme & Duplex Mode",
+            lbl_scheme: "Scheme:",
+            schemes: [
+                "1. Sequential N-Up (1, 2, 3, 4...)",
+                "2. Sets — Step & Repeat (Full sheet per page)",
+                "3. Sets — Cut & Stack (No-collate stack order)"
+            ],
+            short_schemes: ["Sequential", "Step & Repeat Sets", "Cut & Stack"],
+            lbl_sides: "Print:",
+            sides: [
+                "4+0 (Single-sided Simplex)",
+                "4+4 (Front/Back Pairs: 1-2, 3-4...)",
+                "4+4 (Common Back: Last page/file)"
+            ],
+            chk_rot_back: "Rotate Back 180°",
+            lbl_copies: "Copies each:",
+            lbl_total_items: "Items to impose:",
+            pnl_card: "3. Cell Size (incl. Bleed) & Scaling",
+            lbl_card_w: "Cell W:",
+            lbl_card_h: "× H:",
+            btn_from_src: "From File",
+            tip_from_src: "Read dimensions from active PDF or 1st file in folder",
+            lbl_photo_presets: "Photo (+bleed):",
+            lbl_photo_bleed_tag: "(+2×{0} {1} bleed)",
+            tip_photo_preset: "Trim {0}×{1} {4} + bleed (2×{2}) = cell {3} {4}",
+            lbl_fit: "Fitting:",
+            fits: [
+                "Fill Cell Proportionally (Fill)",
+                "Fit Entirely Without Cropping (Fit)",
+                "Fit with Safe Inner Margin (Inset)",
+                "100% Original Scale (Center)"
+            ],
+            lbl_inset: "Inset:",
+            lbl_autorot: "Auto-rotate:",
+            autorots: ["Counter-clockwise (–90°)", "Clockwise (+90°)", "Off (0°)"],
+            pnl_sheet: "4. Print Sheet, Grid & Crop Marks",
+            lbl_sheet_w: "Sheet W:",
+            lbl_sheet_h: "H:",
+            chk_auto_grid: "Auto-Grid",
+            lbl_cols: "Cols:",
+            lbl_rows: "× Rows:",
+            btn_auto_grid: "⚡ Auto",
+            lbl_gaps: "Gap X/Y:",
+            lbl_margins: "Margin X/Y:",
+            btn_center: "Center",
+            chk_marks: "Crop Marks",
+            lbl_bleed: "Bleed:",
+            tip_bleed_preset: "Bleed: {0} mm",
+            lbl_offset: "Offset:",
+            lbl_mark_len: "Length:",
+            lbl_mark_wt: "Weight:",
+            chk_slug: "Info Slug",
+            lbl_theme: "Preview Theme:",
+            themes: ["Dark", "Light"],
+            btn_flip_sheet: "⇄ Flip Sheet",
+            btn_cancel: "Close",
+            btn_impose: "► IMPOSE TO SHEET",
+            nav_sheet: "Sheet ",
+            nav_of: " of ",
+            nav_front: "Side 1 (Front)",
+            nav_back: "Side 2 (Back)",
+            default_presets: [
+                "Business Card 94×54 SRA3 (Auto)",
+                "Photo 10×15 (+2mm) SRA3",
+                "A5 Sets 152×214 SRA3 4+4",
+                "A6 Stack 109×152 SRA3 (Cut&Stack)"
+            ],
+            err_dims_zero: "Cell and print sheet dimensions must be > 0!",
+            err_bleed_neg: "Bleed cannot be negative!",
+            err_bleed_exceeds: "Bleed ({0}×2) exceeds cell size ({1}×{2})!",
+            err_inset_exceeds: "Inset exceeds half of cell dimensions!",
+            warn_inset_lt_bleed: "Inset is smaller than bleed",
+            hint_flip_sheet: " (Try Flip Sheet ⇄!)",
+            err_grid_overflow: "Grid {0}×{1} ({2}×{3}) exceeds sheet {4}×{5} {6} (+{7}/+{8}){9}",
+            warn_marks_edge: "Crop marks ({0} {1}) extend past sheet edge (margins {2}/{3})",
+            warn_odd_parity: "Odd item count ({0}) in 4+4 pairs mode — last back is blank",
+            warn_broken_files: "Broken/empty files in folder: {0}",
+            warn_mixed_dims: "Mixed file dimensions in folder ({0}) — scaled via Fitting mode",
+            status_warn_sheets: "▲ {0}  |  Sheets: {1}",
+            status_duplex_flats: " ({0} flats 4+4)",
+            status_ok_summary: "✓ Grid {0}×{1} ({2}-up)  |  Margins: {3} / {4} {5}  |  Paper: {6} sh.{7}",
+            prev_sheet_overflow: "▲ SHEET OVERFLOW ({0}×{1} {2}): grid {3}×{4}",
+            prev_sheet_info: "Print Sheet: {0} × {1} {2}  |  Margins: {3} / {4} {2}",
+            prev_cell_info: "Cell: {0}×{1} {2} (trim {3}×{4}, bleed {5})",
+            prev_grid_info: "Grid: {0}×{1} ({2}-up)  |  {3}  |  Sheets: {4}",
+            src_info_pdf: "ℹ Select a PDF file to impose (preview showing demo layout)",
+            src_err_pdf: "▲ Failed to read PDF: {0}",
+            src_ok_pdf: "✓ PDF: {0}  |  Pages: {1}  |  Size (w/ bleed): {2} × {3} {4}",
+            src_info_dir: "ℹ Select a folder containing PDFs or raster images (JPG, PNG, TIF, PSD)",
+            src_err_dir_empty: "▲ No supported files (PDF, JPG, PNG, TIF, PSD, AI) found in folder!",
+            src_dpi_note: " [auto 300 DPI from {0}×{1}px]",
+            src_raster_lbl: ", Raster: ",
+            src_pages_lbl: ", pages: ",
+            src_rot_lbl: ", ↻90°: ",
+            warn_better_orient: "Tip: flip sheet ⇄ to fit {0}-up instead of {1}-up!",
+            src_warn_dir: "▲ Files: {0} ({1}) | Mismatched/broken: {2}",
+            src_ok_dir: "✓ Files: {0} ({1})  |  Size: {2}×{3} {4}{5}",
+            dlg_select_pdf: "Select PDF file for imposition",
+            dlg_select_dir: "Select folder with PDFs or raster images",
+            title_preflight: "Pre-Flight Check",
+            msg_preflight_ok: "Pre-flight check passed!\n\n• Total files verified: {0}\n• Total items to impose: {1}\n• Corrupted files: 0\n• Size mismatches: 0 (all files match!)",
+            msg_preflight_broken: "Corrupted/empty files ({0}):\n  • {1}",
+            msg_preflight_mismatch: "Files with different dimensions ({0}):\n  • {1}",
+            msg_preflight_tip: "\nTip: With 'Fill' or 'Fit' mode selected, differing files will be automatically scaled to the target cell.",
+            prompt_preset_name: "Enter job preset name:",
+            confirm_preset_upd: "Update preset '{0}' with current settings?",
+            confirm_preset_del: "Delete preset '{0}'?",
+            err_no_valid_dir: "No valid graphic/PDF files found in the selected folder!",
+            warn_impose_broken: "• Skipped corrupted files: {0}\n  {1}",
+            warn_impose_mismatch: "• Files with different size: {0}\n  {1}",
+            confirm_impose_scale: "\nProceed with imposition scaling them to cell size?",
+            err_no_pages: "Selected source contains no valid pages to impose!",
+            title_preflight_err: "Pre-Flight Error",
+            err_geom_prefix: "Imposition geometry error:\n\n• ",
+            confirm_warn_prefix: "Please confirm:\n\n• ",
+            confirm_warn_suffix: "\n\nProceed with imposition?"
+        },
+        de: {
+            title: "PDF & Folder Imposition " + SCRIPT_VERSION + " — Schnelles Ausschießen von PDF & Ordnern",
+            unit_mm: "mm",
+            unit_in: "in",
+            lbl_units: "Einheit:",
+            lbl_lang: "Sprache:",
+            pnl_presets: "★ Ausschieß-Vorlagen — 1-Klick-Aufruf",
+            lbl_preset: "Vorlage:",
+            btn_preset_save: "+ Speichern...",
+            btn_preset_upd: "↻ Aktual.",
+            btn_preset_pin: "★ Slot 1",
+            tip_preset_del: "Ausgewählte Vorlage löschen",
+            slot_empty: "+ Slot ",
+            pnl_source: "1. Quelle (Mehrseitiges PDF oder Ordner mit PDFs / Bildern)",
+            rdo_pdf: "Einzelne PDF-Datei",
+            rdo_folder: "Ordner (PDF + JPG/PNG/TIF/PSD/AI)",
+            btn_browse_pdf: "PDF wählen...",
+            btn_browse_dir: "Ordner wählen...",
+            btn_rescan: "↻",
+            tip_rescan: "Ausgewählte PDF-Datei oder Ordner neu scannen",
+            btn_check: "✓ Alle prüfen",
+            tip_check: "Alle Dateien im Ordner auf Integrität und einheitliche Größe prüfen",
+            no_source_pdf: "Kein PDF gewählt — klicken Sie auf 'PDF wählen...'",
+            no_source_dir: "Kein Ordner gewählt — klicken Sie auf 'Ordner wählen...'",
+            pnl_scheme: "2. Ausschießschema & Duplexdruck",
+            lbl_scheme: "Schema:",
+            schemes: [
+                "1. Fortlaufend N-Up (1, 2, 3, 4...)",
+                "2. Sätze — Nutzenwiederholung (Step & Repeat)",
+                "3. Sätze — Stapelschnitt (Cut & Stack)"
+            ],
+            short_schemes: ["Fortlaufend", "Step & Repeat", "Cut & Stack"],
+            lbl_sides: "Druck:",
+            sides: [
+                "4+0 (Einseitig Simplex)",
+                "4+4 (Vorder-/Rückseite: 1-2, 3-4...)",
+                "4+4 (Gemeinsame Rückseite: letzte Seite)"
+            ],
+            chk_rot_back: "Rückseite 180°",
+            lbl_copies: "Kopien je:",
+            lbl_total_items: "Seiten gesamt:",
+            pnl_card: "3. Zellengröße (inkl. Anschnitt) & Skalierung",
+            lbl_card_w: "Zelle B:",
+            lbl_card_h: "× H:",
+            btn_from_src: "Aus Datei",
+            tip_from_src: "Abmessungen aus gewähltem PDF oder 1. Datei übernehmen",
+            lbl_photo_presets: "Foto (+Anschn.):",
+            lbl_photo_bleed_tag: "(+2×{0} {1} Anschn.)",
+            tip_photo_preset: "Endformat {0}×{1} {4} + Anschnitt (2×{2}) = Zelle {3} {4}",
+            lbl_fit: "Einpassen:",
+            fits: [
+                "Proportional füllen (Fill)",
+                "Vollständig einpassen ohne Beschnitt (Fit)",
+                "Mit Sicherheitsabstand (Inset)",
+                "100% Originalgröße (Zentriert)"
+            ],
+            lbl_inset: "Einzug:",
+            lbl_autorot: "Auto-Dreh.:",
+            autorots: ["Gegen Uhrzeigersinn (–90°)", "Im Uhrzeigersinn (+90°)", "Aus (0°)"],
+            pnl_sheet: "4. Druckbogen, Raster & Schnittmarken",
+            lbl_sheet_w: "Bogen B:",
+            lbl_sheet_h: "H:",
+            chk_auto_grid: "Auto-Raster",
+            lbl_cols: "Sp.:",
+            lbl_rows: "× Zl.:",
+            btn_auto_grid: "⚡ Auto",
+            lbl_gaps: "Abst. X/Y:",
+            lbl_margins: "Rand X/Y:",
+            btn_center: "Mitte",
+            chk_marks: "Schnittmarken",
+            lbl_bleed: "Anschn.:",
+            tip_bleed_preset: "Anschnitt: {0} mm",
+            lbl_offset: "Abst.:",
+            lbl_mark_len: "Länge:",
+            lbl_mark_wt: "Stärke:",
+            chk_slug: "Infozeile",
+            lbl_theme: "Vorschau-Stil:",
+            themes: ["Dunkel", "Hell"],
+            btn_flip_sheet: "⇄ Bogen B↔H",
+            btn_cancel: "Schließen",
+            btn_impose: "► AUSSCHIESSEN",
+            nav_sheet: "Bogen ",
+            nav_of: " von ",
+            nav_front: "Seite 1 (Vorderseite)",
+            nav_back: "Seite 2 (Rückseite)",
+            default_presets: [
+                "Visitenkarte 94×54 SRA3 (Auto)",
+                "Foto 10×15 (+2mm) SRA3",
+                "A5-Sätze 152×214 SRA3 4+4",
+                "A6-Stapel 109×152 SRA3 (Cut&Stack)"
+            ],
+            err_dims_zero: "Zellen- und Bogenmaße müssen größer als 0 sein!",
+            err_bleed_neg: "Anschnitt darf nicht negativ sein!",
+            err_bleed_exceeds: "Anschnitt ({0}×2) überschreitet die Zellengröße ({1}×{2})!",
+            err_inset_exceeds: "Einzug (Inset) überschreitet die halbe Zellengröße!",
+            warn_inset_lt_bleed: "Einzug (Inset) ist kleiner als der Anschnitt",
+            hint_flip_sheet: " (Bogen drehen ⇄!)",
+            err_grid_overflow: "Raster {0}×{1} ({2}×{3}) passt nicht auf Bogen {4}×{5} {6} (+{7}/+{8}){9}",
+            warn_marks_edge: "Schnittmarken ({0} {1}) ragen über den Bogenrand hinaus (Ränder {2}/{3})",
+            warn_odd_parity: "Ungerade Seitenanzahl ({0}) im 4+4-Paarmodus — letzte Rückseite leer",
+            warn_broken_files: "Defekte/leere Dateien im Ordner: {0}",
+            warn_mixed_dims: "Unterschiedliche Dateigrößen im Ordner ({0}) — werden eingepasst",
+            status_warn_sheets: "▲ {0}  |  Bogen: {1}",
+            status_duplex_flats: " ({0} Formen 4+4)",
+            status_ok_summary: "✓ Raster {0}×{1} ({2} Nutzen)  |  Ränder: {3} / {4} {5}  |  Papier: {6} Bg.{7}",
+            prev_sheet_overflow: "▲ BOGEN-ÜBERLAUF ({0}×{1} {2}): Raster {3}×{4}",
+            prev_sheet_info: "Druckbogen: {0} × {1} {2}  |  Ränder: {3} / {4} {2}",
+            prev_cell_info: "Zelle: {0}×{1} {2} (Endformat {3}×{4}, Anschn. {5})",
+            prev_grid_info: "Raster: {0}×{1} ({2} Nutzen)  |  {3}  |  Bogen: {4}",
+            src_info_pdf: "ℹ Wählen Sie eine PDF-Datei zum Ausschießen (Vorschau im Demomodus)",
+            src_err_pdf: "▲ PDF konnte nicht gelesen werden: {0}",
+            src_ok_pdf: "✓ PDF: {0}  |  Seiten: {1}  |  Größe (mit Anschn.): {2} × {3} {4}",
+            src_info_dir: "ℹ Wählen Sie einen Ordner mit PDFs oder Rasterbildern (JPG, PNG, TIF, PSD)",
+            src_err_dir_empty: "▲ Keine unterstützten Dateien (PDF, JPG, PNG, TIF, PSD, AI) im Ordner!",
+            src_dpi_note: " [Auto 300 DPI aus {0}×{1}px]",
+            src_raster_lbl: ", Raster: ",
+            src_pages_lbl: ", Seiten: ",
+            src_rot_lbl: ", ↻90°: ",
+            warn_better_orient: "Tipp: Bogen drehen ⇄ für {0} statt {1} Nutzen!",
+            src_warn_dir: "▲ Dateien: {0} ({1}) | Abweichend/defekt: {2}",
+            src_ok_dir: "✓ Dateien: {0} ({1})  |  Größe: {2}×{3} {4}{5}",
+            dlg_select_pdf: "PDF-Datei zum Ausschießen wählen",
+            dlg_select_dir: "Ordner mit PDFs oder Bildern wählen",
+            title_preflight: "Pre-Flight-Prüfung",
+            msg_preflight_ok: "Prüfung erfolgreich abgeschlossen!\n\n• Geprüfte Dateien gesamt: {0}\n• Seiten zum Ausschießen: {1}\n• Defekte Dateien: 0\n• Größenabweichungen: 0 (alle Dateien stimmen überein!)",
+            msg_preflight_broken: "Defekte/leere Dateien ({0}):\n  • {1}",
+            msg_preflight_mismatch: "Dateien mit abweichender Größe ({0}):\n  • {1}",
+            msg_preflight_tip: "\nTipp: Mit 'Fill' oder 'Fit' werden abweichende Dateien automatisch auf die Zelle skaliert.",
+            prompt_preset_name: "Namen für die Arbeitsvorlage eingeben:",
+            confirm_preset_upd: "Vorlage '{0}' mit aktuellen Einstellungen überschreiben?",
+            confirm_preset_del: "Vorlage '{0}' löschen?",
+            err_no_valid_dir: "Keine gültigen Grafik-/PDF-Dateien im ausgewählten Ordner!",
+            warn_impose_broken: "• Übersprungene defekte Dateien: {0}\n  {1}",
+            warn_impose_mismatch: "• Dateien mit anderer Größe: {0}\n  {1}",
+            confirm_impose_scale: "\nAusschießen mit Skalierung auf Zellengröße fortsetzen?",
+            err_no_pages: "Die gewählte Quelle enthält keine gültigen Seiten!",
+            title_preflight_err: "Pre-Flight-Fehler",
+            err_geom_prefix: "Geometriefehler beim Ausschießen:\n\n• ",
+            confirm_warn_prefix: "Bitte bestätigen:\n\n• ",
+            confirm_warn_suffix: "\n\nMit dem Ausschießen fortfahren?"
+        },
+        fr: {
+            title: "PDF & Folder Imposition " + SCRIPT_VERSION + " — Imposition rapide de PDF et dossiers",
+            unit_mm: "mm",
+            unit_in: "in",
+            lbl_units: "Unités :",
+            lbl_lang: "Langue :",
+            pnl_presets: "★ Préréglages d'imposition — accès en 1 clic",
+            lbl_preset: "Prérégl.:",
+            btn_preset_save: "+ Enreg...",
+            btn_preset_upd: "↻ M. à j.",
+            btn_preset_pin: "★ Slot 1",
+            tip_preset_del: "Supprimer le préréglage sélectionné",
+            slot_empty: "+ Slot ",
+            pnl_source: "1. Source (PDF multipage ou Dossier de PDF / images matricielles)",
+            rdo_pdf: "Fichier PDF unique",
+            rdo_folder: "Dossier (PDF + JPG/PNG/TIF/PSD/AI)",
+            btn_browse_pdf: "Choisir PDF...",
+            btn_browse_dir: "Choisir dossier...",
+            btn_rescan: "↻",
+            tip_rescan: "Réanalyser le fichier PDF ou le dossier sélectionné",
+            btn_check: "✓ Tout vérifier",
+            tip_check: "Vérifier l'intégrité et la cohérence des tailles de tous les fichiers",
+            no_source_pdf: "Aucun PDF sélectionné — cliquez sur « Choisir PDF... »",
+            no_source_dir: "Aucun dossier sélectionné — cliquez sur « Choisir dossier... »",
+            pnl_scheme: "2. Schéma d'imposition et impression recto-verso",
+            lbl_scheme: "Schéma :",
+            schemes: [
+                "1. Séquentiel N-Up (1, 2, 3, 4...)",
+                "2. Jeux — Répétition sur feuille (Step & Repeat)",
+                "3. Jeux — Pile continue (Cut & Stack)"
+            ],
+            short_schemes: ["Séquentiel", "Step & Repeat", "Cut & Stack"],
+            lbl_sides: "Impression :",
+            sides: [
+                "4+0 (Recto seul Simplex)",
+                "4+4 (Paires Recto/Verso : 1-2, 3-4...)",
+                "4+4 (Verso commun : dernière page/fichier)"
+            ],
+            chk_rot_back: "Verso 180°",
+            lbl_copies: "Exemplaires :",
+            lbl_total_items: "Pages à traiter :",
+            pnl_card: "3. Taille de cellule (fond perdu inclus) et mise à l'échelle",
+            lbl_card_w: "Cellule L :",
+            lbl_card_h: "× H :",
+            btn_from_src: "Du fichier",
+            tip_from_src: "Lire les dimensions du PDF actif ou du 1er fichier du dossier",
+            lbl_photo_presets: "Photo (+f.perdu):",
+            lbl_photo_bleed_tag: "(+2×{0} {1} f.p.)",
+            tip_photo_preset: "Format fini {0}×{1} {4} + fond perdu (2×{2}) = cellule {3} {4}",
+            lbl_fit: "Ajustement :",
+            fits: [
+                "Remplir proportionnellement (Fill)",
+                "Ajuster entièrement sans rogner (Fit)",
+                "Avec marge intérieure (Inset)",
+                "100 % sans mise à l'échelle (Centré)"
+            ],
+            lbl_inset: "Marge int. :",
+            lbl_autorot: "Rot. auto :",
+            autorots: ["Sens antihoraire (–90°)", "Sens horaire (+90°)", "Désactivé (0°)"],
+            pnl_sheet: "4. Feuille d'impression, grille et traits de coupe",
+            lbl_sheet_w: "Feuille L :",
+            lbl_sheet_h: "H :",
+            chk_auto_grid: "Grille auto",
+            lbl_cols: "Col. :",
+            lbl_rows: "× Lgn :",
+            btn_auto_grid: "⚡ Auto",
+            lbl_gaps: "Écart X/Y :",
+            lbl_margins: "Marge X/Y :",
+            btn_center: "Centrer",
+            chk_marks: "Traits coupe",
+            lbl_bleed: "F. perdu :",
+            tip_bleed_preset: "Fond perdu : {0} mm",
+            lbl_offset: "Décal. :",
+            lbl_mark_len: "Long. :",
+            lbl_mark_wt: "Épais. :",
+            chk_slug: "Ligne info",
+            lbl_theme: "Thème aperçu :",
+            themes: ["Sombre", "Clair"],
+            btn_flip_sheet: "⇄ Feuille L↔H",
+            btn_cancel: "Fermer",
+            btn_impose: "► IMPOSER SUR FEUILLE",
+            nav_sheet: "Feuille ",
+            nav_of: " sur ",
+            nav_front: "Face 1 (Recto)",
+            nav_back: "Face 2 (Verso)",
+            default_presets: [
+                "Carte visite 94×54 SRA3 (Auto)",
+                "Photo 10×15 (+2mm) SRA3",
+                "Jeux A5 152×214 SRA3 4+4",
+                "Pile A6 109×152 SRA3 (Cut&Stack)"
+            ],
+            err_dims_zero: "Les dimensions de cellule et de feuille doivent être > 0 !",
+            err_bleed_neg: "Le fond perdu ne peut pas être négatif !",
+            err_bleed_exceeds: "Le fond perdu ({0}×2) dépasse la taille de cellule ({1}×{2}) !",
+            err_inset_exceeds: "La marge intérieure dépasse la moitié de la cellule !",
+            warn_inset_lt_bleed: "La marge intérieure est inférieure au fond perdu",
+            hint_flip_sheet: " (Pivotez la feuille ⇄ !)",
+            err_grid_overflow: "La grille {0}×{1} ({2}×{3}) dépasse la feuille {4}×{5} {6} (+{7}/+{8}){9}",
+            warn_marks_edge: "Les traits de coupe ({0} {1}) dépassent le bord (marges {2}/{3})",
+            warn_odd_parity: "Nombre impair de pages ({0}) en 4+4 paires — dernier verso vide",
+            warn_broken_files: "Fichiers corrompus/vides dans le dossier : {0}",
+            warn_mixed_dims: "Tailles de fichiers mixtes dans le dossier ({0}) — mis à l'échelle",
+            status_warn_sheets: "▲ {0}  |  Feuilles : {1}",
+            status_duplex_flats: " ({0} faces 4+4)",
+            status_ok_summary: "✓ Grille {0}×{1} ({2} poses)  |  Marges : {3} / {4} {5}  |  Papier : {6} f.{7}",
+            prev_sheet_overflow: "▲ DÉBORDEMENT ({0}×{1} {2}) : grille {3}×{4}",
+            prev_sheet_info: "Feuille : {0} × {1} {2}  |  Marges : {3} / {4} {2}",
+            prev_cell_info: "Cellule : {0}×{1} {2} (fini {3}×{4}, f.p. {5})",
+            prev_grid_info: "Grille : {0}×{1} ({2} poses)  |  {3}  |  Feuilles : {4}",
+            src_info_pdf: "ℹ Sélectionnez un fichier PDF à imposer (aperçu en mode démo)",
+            src_err_pdf: "▲ Impossible de lire le PDF : {0}",
+            src_ok_pdf: "✓ PDF : {0}  |  Pages : {1}  |  Taille (avec f.p.) : {2} × {3} {4}",
+            src_info_dir: "ℹ Sélectionnez un dossier contenant des PDF ou images (JPG, PNG, TIF, PSD)",
+            src_err_dir_empty: "▲ Aucun fichier pris en charge (PDF, JPG, PNG, TIF, PSD, AI) dans le dossier !",
+            src_dpi_note: " [auto 300 DPI de {0}×{1}px]",
+            src_raster_lbl: ", Images : ",
+            src_pages_lbl: ", pages : ",
+            src_rot_lbl: ", ↻90°: ",
+            warn_better_orient: "Conseil : pivotez la feuille ⇄ pour {0} poses au lieu de {1} !",
+            src_warn_dir: "▲ Fichiers : {0} ({1}) | Différents/corrompus : {2}",
+            src_ok_dir: "✓ Fichiers : {0} ({1})  |  Taille : {2}×{3} {4}{5}",
+            dlg_select_pdf: "Sélectionner un fichier PDF pour l'imposition",
+            dlg_select_dir: "Sélectionner un dossier avec des PDF ou images",
+            title_preflight: "Contrôle en amont (Pre-Flight)",
+            msg_preflight_ok: "Vérification réussie !\n\n• Fichiers vérifiés : {0}\n• Pages à imposer : {1}\n• Fichiers corrompus : 0\n• Écarts de taille : 0 (tous les fichiers correspondent !)",
+            msg_preflight_broken: "Fichiers corrompus/vides ({0}) :\n  • {1}",
+            msg_preflight_mismatch: "Fichiers de taille différente ({0}) :\n  • {1}",
+            msg_preflight_tip: "\nConseil : en mode « Fill » ou « Fit », les fichiers différents seront automatiquement mis à l'échelle.",
+            prompt_preset_name: "Nom du préréglage de travail :",
+            confirm_preset_upd: "Mettre à jour le préréglage « {0} » avec les réglages actuels ?",
+            confirm_preset_del: "Supprimer le préréglage « {0} » ?",
+            err_no_valid_dir: "Aucun fichier graphique/PDF valide dans le dossier sélectionné !",
+            warn_impose_broken: "• Fichiers corrompus ignorés : {0}\n  {1}",
+            warn_impose_mismatch: "• Fichiers de taille différente : {0}\n  {1}",
+            confirm_impose_scale: "\nPoursuivre l'imposition en les mettant à l'échelle ?",
+            err_no_pages: "La source sélectionnée ne contient aucune page valide !",
+            title_preflight_err: "Erreur Pre-Flight",
+            err_geom_prefix: "Erreur de géométrie d'imposition :\n\n• ",
+            confirm_warn_prefix: "Veuillez confirmer :\n\n• ",
+            confirm_warn_suffix: "\n\nPoursuivre l'imposition ?"
+        },
+        es: {
+            title: "PDF & Folder Imposition " + SCRIPT_VERSION + " — Imposición rápida de PDF y carpetas",
+            unit_mm: "mm",
+            unit_in: "in",
+            lbl_units: "Unidades:",
+            lbl_lang: "Idioma:",
+            pnl_presets: "★ Ajustes preestablecidos de imposición — 1 clic",
+            lbl_preset: "Ajuste:",
+            btn_preset_save: "+ Guardar...",
+            btn_preset_upd: "↻ Actual.",
+            btn_preset_pin: "★ Slot 1",
+            tip_preset_del: "Eliminar el ajuste seleccionado",
+            slot_empty: "+ Slot ",
+            pnl_source: "1. Origen (PDF multipágina o Carpeta de PDFs / imágenes)",
+            rdo_pdf: "Archivo PDF único",
+            rdo_folder: "Carpeta (PDF + JPG/PNG/TIF/PSD/AI)",
+            btn_browse_pdf: "Elegir PDF...",
+            btn_browse_dir: "Elegir carpeta...",
+            btn_rescan: "↻",
+            tip_rescan: "Volver a escanear el archivo PDF o carpeta",
+            btn_check: "✓ Verificar todo",
+            tip_check: "Verificar integridad y coincidencia de tamaño de todos los archivos",
+            no_source_pdf: "Ningún PDF seleccionado — pulse 'Elegir PDF...'",
+            no_source_dir: "Ninguna carpeta seleccionada — pulse 'Elegir carpeta...'",
+            pnl_scheme: "2. Esquema de imposición e impresión dúplex",
+            lbl_scheme: "Esquema:",
+            schemes: [
+                "1. Secuencial N-Up (1, 2, 3, 4...)",
+                "2. Juegos — Repetición en pliego (Step & Repeat)",
+                "3. Juegos — Pila continua (Cut & Stack)"
+            ],
+            short_schemes: ["Secuencial", "Step & Repeat", "Cut & Stack"],
+            lbl_sides: "Impresión:",
+            sides: [
+                "4+0 (Una cara Simplex)",
+                "4+4 (Pares Tiro/Retiro: 1-2, 3-4...)",
+                "4+4 (Retiro común: última pág./archivo)"
+            ],
+            chk_rot_back: "Retiro 180°",
+            lbl_copies: "Copias c/u:",
+            lbl_total_items: "Págs. a usar:",
+            pnl_card: "3. Tamaño de celda (con sangrado) y escala",
+            lbl_card_w: "Celda An:",
+            lbl_card_h: "× Al:",
+            btn_from_src: "Del archivo",
+            tip_from_src: "Leer dimensiones del PDF activo o del 1.er archivo de la carpeta",
+            lbl_photo_presets: "Foto (+sangr.):",
+            lbl_photo_bleed_tag: "(+2×{0} {1} sangr.)",
+            tip_photo_preset: "Corte {0}×{1} {4} + sangrado (2×{2}) = celda {3} {4}",
+            lbl_fit: "Ajuste:",
+            fits: [
+                "Rellenar proporcionalmente (Fill)",
+                "Encajar completo sin recortar (Fit)",
+                "Con margen interior seguro (Inset)",
+                "100% escala original (Centrado)"
+            ],
+            lbl_inset: "Margen:",
+            lbl_autorot: "Rot. auto:",
+            autorots: ["Antihorario (–90°)", "Horario (+90°)", "Desactivado (0°)"],
+            pnl_sheet: "4. Pliego de impresión, cuadrícula y marcas de corte",
+            lbl_sheet_w: "Pliego An:",
+            lbl_sheet_h: "Al:",
+            chk_auto_grid: "Cuadr. auto",
+            lbl_cols: "Col.:",
+            lbl_rows: "× Fil.:",
+            btn_auto_grid: "⚡ Auto",
+            lbl_gaps: "Sep. X/Y:",
+            lbl_margins: "Marg. X/Y:",
+            btn_center: "Centro",
+            chk_marks: "Marcas corte",
+            lbl_bleed: "Sangr.:",
+            tip_bleed_preset: "Sangrado: {0} mm",
+            lbl_offset: "Despl.:",
+            lbl_mark_len: "Long.:",
+            lbl_mark_wt: "Gros.:",
+            chk_slug: "Línea info",
+            lbl_theme: "Tema vista:",
+            themes: ["Oscuro", "Claro"],
+            btn_flip_sheet: "⇄ Pliego An↔Al",
+            btn_cancel: "Cerrar",
+            btn_impose: "► IMPONER EN PLIEGO",
+            nav_sheet: "Pliego ",
+            nav_of: " de ",
+            nav_front: "Cara 1 (Tiro)",
+            nav_back: "Cara 2 (Retiro)",
+            default_presets: [
+                "Tarjeta 94×54 SRA3 (Auto)",
+                "Foto 10×15 (+2mm) SRA3",
+                "Juegos A5 152×214 SRA3 4+4",
+                "Pila A6 109×152 SRA3 (Cut&Stack)"
+            ],
+            err_dims_zero: "¡Las dimensiones de celda y pliego deben ser > 0!",
+            err_bleed_neg: "¡El sangrado no puede ser negativo!",
+            err_bleed_exceeds: "¡El sangrado ({0}×2) supera el tamaño de celda ({1}×{2})!",
+            err_inset_exceeds: "¡El margen interior supera la mitad de la celda!",
+            warn_inset_lt_bleed: "El margen interior es menor que el sangrado",
+            hint_flip_sheet: " (¡Gire el pliego ⇄!)",
+            err_grid_overflow: "La cuadrícula {0}×{1} ({2}×{3}) excede el pliego {4}×{5} {6} (+{7}/+{8}){9}",
+            warn_marks_edge: "Las marcas de corte ({0} {1}) salen del borde del papel (márgenes {2}/{3})",
+            warn_odd_parity: "Número impar de páginas ({0}) en modo 4+4 pares — último retiro vacío",
+            warn_broken_files: "Archivos dañados/vacíos en carpeta: {0}",
+            warn_mixed_dims: "Tamaños distintos en carpeta ({0}) — se escalarán según Ajuste",
+            status_warn_sheets: "▲ {0}  |  Pliegos: {1}",
+            status_duplex_flats: " ({0} caras 4+4)",
+            status_ok_summary: "✓ Cuadr. {0}×{1} ({2} pos.)  |  Márgenes: {3} / {4} {5}  |  Papel: {6} pl.{7}",
+            prev_sheet_overflow: "▲ DESBORDE DE PLIEGO ({0}×{1} {2}): cuadr. {3}×{4}",
+            prev_sheet_info: "Pliego: {0} × {1} {2}  |  Márgenes: {3} / {4} {2}",
+            prev_cell_info: "Celda: {0}×{1} {2} (corte {3}×{4}, sangr. {5})",
+            prev_grid_info: "Cuadrícula: {0}×{1} ({2} pos.)  |  {3}  |  Pliegos: {4}",
+            src_info_pdf: "ℹ Seleccione un archivo PDF para imponer (vista previa en modo demo)",
+            src_err_pdf: "▲ Error al leer PDF: {0}",
+            src_ok_pdf: "✓ PDF: {0}  |  Páginas: {1}  |  Tamaño (con sangr.): {2} × {3} {4}",
+            src_info_dir: "ℹ Seleccione una carpeta con PDFs o imágenes (JPG, PNG, TIF, PSD)",
+            src_err_dir_empty: "▲ ¡No hay archivos compatibles (PDF, JPG, PNG, TIF, PSD, AI) en la carpeta!",
+            src_dpi_note: " [auto 300 DPI de {0}×{1}px]",
+            src_raster_lbl: ", Imagen: ",
+            src_pages_lbl: ", págs.: ",
+            src_rot_lbl: ", ↻90°: ",
+            warn_better_orient: "Consejo: ¡gire el pliego ⇄ para {0} en vez de {1}!",
+            src_warn_dir: "▲ Archivos: {0} ({1}) | Distintos/dañados: {2}",
+            src_ok_dir: "✓ Archivos: {0} ({1})  |  Tamaño: {2}×{3} {4}{5}",
+            dlg_select_pdf: "Seleccionar archivo PDF para imposición",
+            dlg_select_dir: "Seleccionar carpeta con PDFs o imágenes",
+            title_preflight: "Comprobación Pre-Flight",
+            msg_preflight_ok: "¡Comprobación completada con éxito!\n\n• Archivos verificados: {0}\n• Páginas a imponer: {1}\n• Archivos dañados: 0\n• Diferencias de tamaño: 0 (¡todos coinciden!)",
+            msg_preflight_broken: "Archivos dañados/vacíos ({0}):\n  • {1}",
+            msg_preflight_mismatch: "Archivos de distinto tamaño ({0}):\n  • {1}",
+            msg_preflight_tip: "\nConsejo: con 'Fill' o 'Fit' se escalarán automáticamente al tamaño de la celda.",
+            prompt_preset_name: "Nombre del ajuste de trabajo:",
+            confirm_preset_upd: "¿Actualizar el ajuste '{0}' con la configuración actual?",
+            confirm_preset_del: "¿Eliminar el ajuste '{0}'?",
+            err_no_valid_dir: "¡No se encontraron archivos gráficos/PDF válidos en la carpeta!",
+            warn_impose_broken: "• Archivos dañados omitidos: {0}\n  {1}",
+            warn_impose_mismatch: "• Archivos de otro tamaño: {0}\n  {1}",
+            confirm_impose_scale: "\n¿Continuar la imposición escalándolos a la celda?",
+            err_no_pages: "¡El origen seleccionado no contiene páginas válidas!",
+            title_preflight_err: "Error Pre-Flight",
+            err_geom_prefix: "Error de geometría de imposición:\n\n• ",
+            confirm_warn_prefix: "Por favor, confirme:\n\n• ",
+            confirm_warn_suffix: "\n\n¿Continuar con la imposición?"
+        },
+        it: {
+            title: "PDF & Folder Imposition " + SCRIPT_VERSION + " — Imposizione rapida PDF e cartelle",
+            unit_mm: "mm",
+            unit_in: "in",
+            lbl_units: "Unità:",
+            lbl_lang: "Lingua:",
+            pnl_presets: "★ Preset di imposizione — richiamo in 1 clic",
+            lbl_preset: "Preset:",
+            btn_preset_save: "+ Salva...",
+            btn_preset_upd: "↻ Aggiorna",
+            btn_preset_pin: "★ Slot 1",
+            tip_preset_del: "Elimina il preset selezionato",
+            slot_empty: "+ Slot ",
+            pnl_source: "1. Sorgente (PDF multipagina o Cartella di PDF / immagini)",
+            rdo_pdf: "Singolo file PDF",
+            rdo_folder: "Cartella (PDF + JPG/PNG/TIF/PSD/AI)",
+            btn_browse_pdf: "Scegli PDF...",
+            btn_browse_dir: "Scegli cartella...",
+            btn_rescan: "↻",
+            tip_rescan: "Scansiona nuovamente il file PDF o la cartella",
+            btn_check: "✓ Verifica tutto",
+            tip_check: "Verifica integrità e coerenza delle dimensioni di tutti i file",
+            no_source_pdf: "Nessun PDF selezionato — clicca su 'Scegli PDF...'",
+            no_source_dir: "Nessuna cartella selezionata — clicca su 'Scegli cartella...'",
+            pnl_scheme: "2. Schema di imposizione e stampa fronte/retro",
+            lbl_scheme: "Schema:",
+            schemes: [
+                "1. Sequenziale N-Up (1, 2, 3, 4...)",
+                "2. Set — Ripetizione sul foglio (Step & Repeat)",
+                "3. Set — Pila continua (Cut & Stack)"
+            ],
+            short_schemes: ["Sequenziale", "Step & Repeat", "Cut & Stack"],
+            lbl_sides: "Stampa:",
+            sides: [
+                "4+0 (Solo fronte Simplex)",
+                "4+4 (Coppie Fronte/Retro: 1-2, 3-4...)",
+                "4+4 (Retro comune: ultima pag./file)"
+            ],
+            chk_rot_back: "Retro 180°",
+            lbl_copies: "Copie cad.:",
+            lbl_total_items: "Pag. totali:",
+            pnl_card: "3. Dimensione cella (abbondanza incl.) e scala",
+            lbl_card_w: "Cella L:",
+            lbl_card_h: "× A:",
+            btn_from_src: "Da file",
+            tip_from_src: "Leggi dimensioni dal PDF attivo o dal 1° file nella cartella",
+            lbl_photo_presets: "Foto (+abbond.):",
+            lbl_photo_bleed_tag: "(+2×{0} {1} abb.)",
+            tip_photo_preset: "Rifilo {0}×{1} {4} + abbondanza (2×{2}) = cella {3} {4}",
+            lbl_fit: "Adattam.:",
+            fits: [
+                "Riempi proporzionalmente (Fill)",
+                "Adatta interamente senza tagli (Fit)",
+                "Con margine interno sicuro (Inset)",
+                "100% scala originale (Centrato)"
+            ],
+            lbl_inset: "Margine:",
+            lbl_autorot: "Rot. auto:",
+            autorots: ["Antiorario (–90°)", "Orario (+90°)", "Disattivo (0°)"],
+            pnl_sheet: "4. Foglio di stampa, griglia e crocini di taglio",
+            lbl_sheet_w: "Foglio L:",
+            lbl_sheet_h: "A:",
+            chk_auto_grid: "Griglia auto",
+            lbl_cols: "Col.:",
+            lbl_rows: "× Righ.:",
+            btn_auto_grid: "⚡ Auto",
+            lbl_gaps: "Spaz. X/Y:",
+            lbl_margins: "Marg. X/Y:",
+            btn_center: "Centro",
+            chk_marks: "Crocini taglio",
+            lbl_bleed: "Abbond.:",
+            tip_bleed_preset: "Abbondanza: {0} mm",
+            lbl_offset: "Scost.:",
+            lbl_mark_len: "Lungh.:",
+            lbl_mark_wt: "Spess.:",
+            chk_slug: "Riga info",
+            lbl_theme: "Tema antepr.:",
+            themes: ["Scuro", "Chiaro"],
+            btn_flip_sheet: "⇄ Foglio L↔A",
+            btn_cancel: "Chiudi",
+            btn_impose: "► IMPONI SU FOGLIO",
+            nav_sheet: "Foglio ",
+            nav_of: " di ",
+            nav_front: "Lato 1 (Fronte)",
+            nav_back: "Lato 2 (Retro)",
+            default_presets: [
+                "Biglietto 94×54 SRA3 (Auto)",
+                "Foto 10×15 (+2mm) SRA3",
+                "Set A5 152×214 SRA3 4+4",
+                "Pila A6 109×152 SRA3 (Cut&Stack)"
+            ],
+            err_dims_zero: "Le dimensioni di cella e foglio devono essere > 0!",
+            err_bleed_neg: "L'abbondanza non può essere negativa!",
+            err_bleed_exceeds: "L'abbondanza ({0}×2) supera la cella ({1}×{2})!",
+            err_inset_exceeds: "Il margine interno supera metà cella!",
+            warn_inset_lt_bleed: "Il margine interno è inferiore all'abbondanza",
+            hint_flip_sheet: " (Ruota foglio ⇄!)",
+            err_grid_overflow: "La griglia {0}×{1} ({2}×{3}) supera il foglio {4}×{5} {6} (+{7}/+{8}){9}",
+            warn_marks_edge: "I crocini ({0} {1}) escono dal bordo del foglio (margini {2}/{3})",
+            warn_odd_parity: "Numero dispari di pagine ({0}) in 4+4 coppie — ultimo retro vuoto",
+            warn_broken_files: "File danneggiati/vuoti nella cartella: {0}",
+            warn_mixed_dims: "Dimensioni miste nella cartella ({0}) — adattati in scala",
+            status_warn_sheets: "▲ {0}  |  Fogli: {1}",
+            status_duplex_flats: " ({0} lati 4+4)",
+            status_ok_summary: "✓ Griglia {0}×{1} ({2} pos.)  |  Margini: {3} / {4} {5}  |  Carta: {6} fg.{7}",
+            prev_sheet_overflow: "▲ FUORI FOGLIO ({0}×{1} {2}): griglia {3}×{4}",
+            prev_sheet_info: "Foglio: {0} × {1} {2}  |  Margini: {3} / {4} {2}",
+            prev_cell_info: "Cella: {0}×{1} {2} (rifil. {3}×{4}, abb. {5})",
+            prev_grid_info: "Griglia: {0}×{1} ({2} pos.)  |  {3}  |  Fogli: {4}",
+            src_info_pdf: "ℹ Seleziona un file PDF da imporre (anteprima in modalità demo)",
+            src_err_pdf: "▲ Impossibile leggere il PDF: {0}",
+            src_ok_pdf: "✓ PDF: {0}  |  Pagine: {1}  |  Formato (con abb.): {2} × {3} {4}",
+            src_info_dir: "ℹ Seleziona una cartella con PDF o immagini (JPG, PNG, TIF, PSD)",
+            src_err_dir_empty: "▲ Nessun file supportato (PDF, JPG, PNG, TIF, PSD, AI) nella cartella!",
+            src_dpi_note: " [auto 300 DPI da {0}×{1}px]",
+            src_raster_lbl: ", Raster: ",
+            src_pages_lbl: ", pag.: ",
+            src_rot_lbl: ", ↻90°: ",
+            warn_better_orient: "Consiglio: ruota il foglio ⇄ per {0} pose invece di {1}!",
+            src_warn_dir: "▲ File: {0} ({1}) | Diversi/danneggiati: {2}",
+            src_ok_dir: "✓ File: {0} ({1})  |  Formato: {2}×{3} {4}{5}",
+            dlg_select_pdf: "Seleziona file PDF per imposizione",
+            dlg_select_dir: "Seleziona cartella con PDF o immagini",
+            title_preflight: "Controllo Pre-Flight",
+            msg_preflight_ok: "Controllo completato con successo!\n\n• File verificati: {0}\n• Pagine da imporre: {1}\n• File danneggiati: 0\n• Differenze di formato: 0 (tutti i file coincidono!)",
+            msg_preflight_broken: "File danneggiati/vuoti ({0}):\n  • {1}",
+            msg_preflight_mismatch: "File di dimensioni diverse ({0}):\n  • {1}",
+            msg_preflight_tip: "\nConsiglio: con 'Fill' o 'Fit' verranno scalati automaticamente alla cella.",
+            prompt_preset_name: "Inserisci nome del preset:",
+            confirm_preset_upd: "Aggiornare il preset '{0}' con le impostazioni attuali?",
+            confirm_preset_del: "Eliminare il preset '{0}'?",
+            err_no_valid_dir: "Nessun file grafico/PDF valido nella cartella selezionata!",
+            warn_impose_broken: "• File danneggiati saltati: {0}\n  {1}",
+            warn_impose_mismatch: "• File di formato diverso: {0}\n  {1}",
+            confirm_impose_scale: "\nContinuare l'imposizione adattandoli alla cella?",
+            err_no_pages: "La sorgente selezionata non contiene pagine valide!",
+            title_preflight_err: "Errore Pre-Flight",
+            err_geom_prefix: "Errore geometria di imposizione:\n\n• ",
+            confirm_warn_prefix: "Confermare:\n\n• ",
+            confirm_warn_suffix: "\n\nContinuare con l'imposizione?"
+        },
+        pt: {
+            title: "PDF & Folder Imposition " + SCRIPT_VERSION + " — Imposição rápida de PDF e pastas",
+            unit_mm: "mm",
+            unit_in: "in",
+            lbl_units: "Unidades:",
+            lbl_lang: "Idioma:",
+            pnl_presets: "★ Predefinições de imposição — 1 clique",
+            lbl_preset: "Predef.:",
+            btn_preset_save: "+ Guardar...",
+            btn_preset_upd: "↻ Atualiz.",
+            btn_preset_pin: "★ Slot 1",
+            tip_preset_del: "Eliminar predefinição selecionada",
+            slot_empty: "+ Slot ",
+            pnl_source: "1. Origem (PDF multipágina ou Pasta de PDFs / imagens)",
+            rdo_pdf: "Ficheiro PDF único",
+            rdo_folder: "Pasta (PDF + JPG/PNG/TIF/PSD/AI)",
+            btn_browse_pdf: "Escolher PDF...",
+            btn_browse_dir: "Escolher pasta...",
+            btn_rescan: "↻",
+            tip_rescan: "Reexaminar ficheiro PDF ou pasta selecionada",
+            btn_check: "✓ Verificar tudo",
+            tip_check: "Verificar integridade e consistência de tamanho de todos os ficheiros",
+            no_source_pdf: "Nenhum PDF selecionado — clique em 'Escolher PDF...'",
+            no_source_dir: "Nenhuma pasta selecionada — clique em 'Escolher pasta...'",
+            pnl_scheme: "2. Esquema de imposição e impressão frente/verso",
+            lbl_scheme: "Esquema:",
+            schemes: [
+                "1. Sequencial N-Up (1, 2, 3, 4...)",
+                "2. Conjuntos — Repetição na folha (Step & Repeat)",
+                "3. Conjuntos — Pilha contínua (Cut & Stack)"
+            ],
+            short_schemes: ["Sequencial", "Step & Repeat", "Cut & Stack"],
+            lbl_sides: "Impressão:",
+            sides: [
+                "4+0 (Só frente Simplex)",
+                "4+4 (Pares Frente/Verso: 1-2, 3-4...)",
+                "4+4 (Verso comum: última pág./ficheiro)"
+            ],
+            chk_rot_back: "Verso 180°",
+            lbl_copies: "Cópias c/u:",
+            lbl_total_items: "Págs. total:",
+            pnl_card: "3. Tamanho da célula (com sangria) e escala",
+            lbl_card_w: "Célula L:",
+            lbl_card_h: "× A:",
+            btn_from_src: "Do fich.",
+            tip_from_src: "Ler dimensões do PDF ativo ou do 1.º ficheiro da pasta",
+            lbl_photo_presets: "Foto (+sangr.):",
+            lbl_photo_bleed_tag: "(+2×{0} {1} sangr.)",
+            tip_photo_preset: "Final {0}×{1} {4} + sangria (2×{2}) = célula {3} {4}",
+            lbl_fit: "Ajuste:",
+            fits: [
+                "Preencher proporcionalmente (Fill)",
+                "Ajustar totalmente sem cortar (Fit)",
+                "Com margem interna segura (Inset)",
+                "100% escala original (Centrado)"
+            ],
+            lbl_inset: "Margem:",
+            lbl_autorot: "Rot. auto:",
+            autorots: ["Anti-horário (–90°)", "Horário (+90°)", "Desligado (0°)"],
+            pnl_sheet: "4. Folha de impressão, grelha e marcas de corte",
+            lbl_sheet_w: "Folha L:",
+            lbl_sheet_h: "A:",
+            chk_auto_grid: "Grelha auto",
+            lbl_cols: "Col.:",
+            lbl_rows: "× Lin.:",
+            btn_auto_grid: "⚡ Auto",
+            lbl_gaps: "Esp. X/Y:",
+            lbl_margins: "Marg. X/Y:",
+            btn_center: "Centro",
+            chk_marks: "Marcas corte",
+            lbl_bleed: "Sangr.:",
+            tip_bleed_preset: "Sangria: {0} mm",
+            lbl_offset: "Desloc.:",
+            lbl_mark_len: "Compr.:",
+            lbl_mark_wt: "Espes.:",
+            chk_slug: "Linha info",
+            lbl_theme: "Tema pré-vis.:",
+            themes: ["Escuro", "Claro"],
+            btn_flip_sheet: "⇄ Folha L↔A",
+            btn_cancel: "Fechar",
+            btn_impose: "► IMPOR NA FOLHA",
+            nav_sheet: "Folha ",
+            nav_of: " de ",
+            nav_front: "Lado 1 (Frente)",
+            nav_back: "Lado 2 (Verso)",
+            default_presets: [
+                "Cartão 94×54 SRA3 (Auto)",
+                "Foto 10×15 (+2mm) SRA3",
+                "Conjuntos A5 152×214 SRA3 4+4",
+                "Pilha A6 109×152 SRA3 (Cut&Stack)"
+            ],
+            err_dims_zero: "As dimensões da célula e da folha devem ser > 0!",
+            err_bleed_neg: "A sangria não pode ser negativa!",
+            err_bleed_exceeds: "A sangria ({0}×2) excede o tamanho da célula ({1}×{2})!",
+            err_inset_exceeds: "A margem interna excede metade da célula!",
+            warn_inset_lt_bleed: "A margem interna é menor que a sangria",
+            hint_flip_sheet: " (Rode a folha ⇄!)",
+            err_grid_overflow: "A grelha {0}×{1} ({2}×{3}) excede a folha {4}×{5} {6} (+{7}/+{8}){9}",
+            warn_marks_edge: "Marcas de corte ({0} {1}) saem da borda do papel (margens {2}/{3})",
+            warn_odd_parity: "Número ímpar de páginas ({0}) em 4+4 pares — último verso vazio",
+            warn_broken_files: "Ficheiros danificados/vazios na pasta: {0}",
+            warn_mixed_dims: "Tamanhos mistos na pasta ({0}) — escalados pelo modo Ajuste",
+            status_warn_sheets: "▲ {0}  |  Folhas: {1}",
+            status_duplex_flats: " ({0} lados 4+4)",
+            status_ok_summary: "✓ Grelha {0}×{1} ({2} pos.)  |  Margens: {3} / {4} {5}  |  Papel: {6} fl.{7}",
+            prev_sheet_overflow: "▲ EXCESSO NA FOLHA ({0}×{1} {2}): grelha {3}×{4}",
+            prev_sheet_info: "Folha: {0} × {1} {2}  |  Margens: {3} / {4} {2}",
+            prev_cell_info: "Célula: {0}×{1} {2} (final {3}×{4}, sangr. {5})",
+            prev_grid_info: "Grelha: {0}×{1} ({2} pos.)  |  {3}  |  Folhas: {4}",
+            src_info_pdf: "ℹ Selecione um ficheiro PDF para impor (pré-visualização demo)",
+            src_err_pdf: "▲ Falha ao ler PDF: {0}",
+            src_ok_pdf: "✓ PDF: {0}  |  Páginas: {1}  |  Tamanho (c/ sangr.): {2} × {3} {4}",
+            src_info_dir: "ℹ Selecione uma pasta com PDFs ou imagens (JPG, PNG, TIF, PSD)",
+            src_err_dir_empty: "▲ Nenhum ficheiro suportado (PDF, JPG, PNG, TIF, PSD, AI) na pasta!",
+            src_dpi_note: " [auto 300 DPI de {0}×{1}px]",
+            src_raster_lbl: ", Imagem: ",
+            src_pages_lbl: ", págs.: ",
+            src_rot_lbl: ", ↻90°: ",
+            warn_better_orient: "Dica: rode a folha ⇄ para caber {0} em vez de {1}!",
+            src_warn_dir: "▲ Ficheiros: {0} ({1}) | Diferentes/danificados: {2}",
+            src_ok_dir: "✓ Ficheiros: {0} ({1})  |  Tamanho: {2}×{3} {4}{5}",
+            dlg_select_pdf: "Selecionar ficheiro PDF para imposição",
+            dlg_select_dir: "Selecionar pasta com PDFs ou imagens",
+            title_preflight: "Verificação Pre-Flight",
+            msg_preflight_ok: "Verificação concluída com sucesso!\n\n• Ficheiros verificados: {0}\n• Páginas a impor: {1}\n• Ficheiros danificados: 0\n• Diferenças de tamanho: 0 (todos coincidem!)",
+            msg_preflight_broken: "Ficheiros danificados/vazios ({0}):\n  • {1}",
+            msg_preflight_mismatch: "Ficheiros com dimensões diferentes ({0}):\n  • {1}",
+            msg_preflight_tip: "\nDica: com 'Fill' ou 'Fit' serão escalados automaticamente para a célula.",
+            prompt_preset_name: "Nome da predefinição:",
+            confirm_preset_upd: "Atualizar a predefinição '{0}' com as definições atuais?",
+            confirm_preset_del: "Eliminar a predefinição '{0}'?",
+            err_no_valid_dir: "Nenhum ficheiro gráfico/PDF válido na pasta selecionada!",
+            warn_impose_broken: "• Ficheiros danificados ignorados: {0}\n  {1}",
+            warn_impose_mismatch: "• Ficheiros de outro tamanho: {0}\n  {1}",
+            confirm_impose_scale: "\nContinuar a imposição escalando para a célula?",
+            err_no_pages: "A origem selecionada não contém páginas válidas!",
+            title_preflight_err: "Erro Pre-Flight",
+            err_geom_prefix: "Erro de geometria de imposição:\n\n• ",
+            confirm_warn_prefix: "Por favor confirme:\n\n• ",
+            confirm_warn_suffix: "\n\nContinuar com a imposição?"
+        },
+        pl: {
+            title: "PDF & Folder Imposition " + SCRIPT_VERSION + " — Szybka impozycja PDF i folderów",
+            unit_mm: "mm",
+            unit_in: "in",
+            lbl_units: "Jednostki:",
+            lbl_lang: "Język:",
+            pnl_presets: "★ Presety impozycji — 1 kliknięcie",
+            lbl_preset: "Preset:",
+            btn_preset_save: "+ Zapisz...",
+            btn_preset_upd: "↻ Aktual.",
+            btn_preset_pin: "★ Slot 1",
+            tip_preset_del: "Usuń wybrany preset",
+            slot_empty: "+ Slot ",
+            pnl_source: "1. Źródło (Wielostronicowy PDF lub Folder PDF / obrazów)",
+            rdo_pdf: "Pojedynczy plik PDF",
+            rdo_folder: "Folder (PDF + JPG/PNG/TIF/PSD/AI)",
+            btn_browse_pdf: "Wybierz PDF...",
+            btn_browse_dir: "Wybierz folder...",
+            btn_rescan: "↻",
+            tip_rescan: "Przeskanuj ponownie wybrany plik PDF lub folder",
+            btn_check: "✓ Sprawdź all",
+            tip_check: "Sprawdź wszystkie pliki w folderze pod kątem błędów i rozmiarów",
+            no_source_pdf: "Nie wybrano PDF — kliknij 'Wybierz PDF...'",
+            no_source_dir: "Nie wybrano folderu — kliknij 'Wybierz folder...'",
+            pnl_scheme: "2. Schemat rozkładu i druk dwustronny",
+            lbl_scheme: "Schemat:",
+            schemes: [
+                "1. Kolejno N-Up (1, 2, 3, 4...)",
+                "2. Komplety — powtórzenie na arkuszu (Step & Repeat)",
+                "3. Komplety — stos ciągły (Cut & Stack)"
+            ],
+            short_schemes: ["Kolejno", "Step & Repeat", "Cut & Stack"],
+            lbl_sides: "Druk:",
+            sides: [
+                "4+0 (Jednostronny Simplex)",
+                "4+4 (Pary Awers/Rewers: 1-2, 3-4...)",
+                "4+4 (Wspólny rewers: ostatnia str./plik)"
+            ],
+            chk_rot_back: "Rewers 180°",
+            lbl_copies: "Kopii szt.:",
+            lbl_total_items: "Stron łącznie:",
+            pnl_card: "3. Rozmiar użytku (ze spadem) i skalowanie",
+            lbl_card_w: "Użytek S:",
+            lbl_card_h: "× W:",
+            btn_from_src: "Z pliku",
+            tip_from_src: "Pobierz wymiary z wybranego PDF lub 1. pliku w folderze",
+            lbl_photo_presets: "Foto (+spad):",
+            lbl_photo_bleed_tag: "(+2×{0} {1} spad)",
+            tip_photo_preset: "Format {0}×{1} {4} + spad (2×{2}) = użytek {3} {4}",
+            lbl_fit: "Dopasow.:",
+            fits: [
+                "Wypełnij proporcjonalnie (Fill)",
+                "Dopasuj całość bez kadrowania (Fit)",
+                "Z bezpiecznym marginesem (Inset)",
+                "100% bez skalowania (Wyśrodkuj)"
+            ],
+            lbl_inset: "Marg.:",
+            lbl_autorot: "Auto-obrót:",
+            autorots: ["Przeciwnie do zegara (–90°)", "Zgodnie z zegarem (+90°)", "Wył. (0°)"],
+            pnl_sheet: "4. Arkusz druku, siatka i znaczniki cięcia",
+            lbl_sheet_w: "Arkusz S:",
+            lbl_sheet_h: "W:",
+            chk_auto_grid: "Auto-siatka",
+            lbl_cols: "Kol.:",
+            lbl_rows: "× Wrs.:",
+            btn_auto_grid: "⚡ Auto",
+            lbl_gaps: "Odst. X/Y:",
+            lbl_margins: "Marg. X/Y:",
+            btn_center: "Środek",
+            chk_marks: "Znaczniki",
+            lbl_bleed: "Spad:",
+            tip_bleed_preset: "Spad: {0} mm",
+            lbl_offset: "Odsun.:",
+            lbl_mark_len: "Dług.:",
+            lbl_mark_wt: "Grub.:",
+            chk_slug: "Pasek info",
+            lbl_theme: "Motyw podgl.:",
+            themes: ["Ciemny", "Jasny"],
+            btn_flip_sheet: "⇄ Arkusz S↔W",
+            btn_cancel: "Zamknij",
+            btn_impose: "► WYKONAJ IMPOZYCJĘ",
+            nav_sheet: "Arkusz ",
+            nav_of: " z ",
+            nav_front: "Strona 1 (Awers)",
+            nav_back: "Strona 2 (Rewers)",
+            default_presets: [
+                "Wizytówka 94×54 SRA3 (Auto)",
+                "Foto 10×15 (+2mm) SRA3",
+                "Komplety A5 152×214 SRA3 4+4",
+                "Stos A6 109×152 SRA3 (Cut&Stack)"
+            ],
+            err_dims_zero: "Wymiary użytku i arkusza muszą być większe od 0!",
+            err_bleed_neg: "Spad nie może być ujemny!",
+            err_bleed_exceeds: "Spad ({0}×2) przekracza rozmiar użytku ({1}×{2})!",
+            err_inset_exceeds: "Margines wewnętrzny przekracza połowę użytku!",
+            warn_inset_lt_bleed: "Margines wewnętrzny jest mniejszy niż spad",
+            hint_flip_sheet: " (Obróć arkusz ⇄!)",
+            err_grid_overflow: "Siatka {0}×{1} ({2}×{3}) nie mieści się na arkuszu {4}×{5} {6} (+{7}/+{8}){9}",
+            warn_marks_edge: "Znaczniki cięcia ({0} {1}) wychodzą poza krawędź (marginesy {2}/{3})",
+            warn_odd_parity: "Nieparzysta liczba stron ({0}) w trybie par 4+4 — ostatni rewers pusty",
+            warn_broken_files: "Uszkodzone/puste pliki w folderze: {0}",
+            warn_mixed_dims: "Różne wymiary plików w folderze ({0}) — zostaną przeskalowane",
+            status_warn_sheets: "▲ {0}  |  Arkusze: {1}",
+            status_duplex_flats: " ({0} stron 4+4)",
+            status_ok_summary: "✓ Siatka {0}×{1} ({2} użyt.)  |  Marginesy: {3} / {4} {5}  |  Papier: {6} ark.{7}",
+            prev_sheet_overflow: "▲ PRZEPEŁNIENIE ({0}×{1} {2}): siatka {3}×{4}",
+            prev_sheet_info: "Arkusz: {0} × {1} {2}  |  Marginesy: {3} / {4} {2}",
+            prev_cell_info: "Użytek: {0}×{1} {2} (netto {3}×{4}, spad {5})",
+            prev_grid_info: "Siatka: {0}×{1} ({2} użyt.)  |  {3}  |  Arkusze: {4}",
+            src_info_pdf: "ℹ Wybierz plik PDF do impozycji (podgląd w trybie demo)",
+            src_err_pdf: "▲ Nie udało się odczytać PDF: {0}",
+            src_ok_pdf: "✓ PDF: {0}  |  Stron: {1}  |  Rozmiar (ze spadem): {2} × {3} {4}",
+            src_info_dir: "ℹ Wybierz folder z plikami PDF lub obrazami (JPG, PNG, TIF, PSD)",
+            src_err_dir_empty: "▲ Brak obsługiwanych plików (PDF, JPG, PNG, TIF, PSD, AI) w folderze!",
+            src_dpi_note: " [auto 300 DPI z {0}×{1}px]",
+            src_raster_lbl: ", Raster: ",
+            src_pages_lbl: ", stron: ",
+            src_rot_lbl: ", ↻90°: ",
+            warn_better_orient: "Wskazówka: obróć arkusz ⇄ — zmieści się {0} zamiast {1}!",
+            src_warn_dir: "▲ Pliki: {0} ({1}) | Różne/uszkodzone: {2}",
+            src_ok_dir: "✓ Pliki: {0} ({1})  |  Rozmiar: {2}×{3} {4}{5}",
+            dlg_select_pdf: "Wybierz plik PDF do impozycji",
+            dlg_select_dir: "Wybierz folder z plikami PDF lub obrazami",
+            title_preflight: "Kontrola Pre-Flight",
+            msg_preflight_ok: "Kontrola zakończona pomyślnie!\n\n• Sprawdzonych plików: {0}\n• Stron do impozycji: {1}\n• Uszkodzonych plików: 0\n• Różnic rozmiaru: 0 (wszystkie pliki są zgodne!)",
+            msg_preflight_broken: "Uszkodzone/puste pliki ({0}):\n  • {1}",
+            msg_preflight_mismatch: "Pliki o innym rozmiarze ({0}):\n  • {1}",
+            msg_preflight_tip: "\nWskazówka: w trybie 'Fill' lub 'Fit' zostaną automatycznie dopasowane do użytku.",
+            prompt_preset_name: "Podaj nazwę presetu:",
+            confirm_preset_upd: "Zaktualizować preset '{0}' bieżącymi ustawieniami?",
+            confirm_preset_del: "Usunąć preset '{0}'?",
+            err_no_valid_dir: "Brak prawidłowych plików graficznych/PDF w wybranym folderze!",
+            warn_impose_broken: "• Pominięte uszkodzone pliki: {0}\n  {1}",
+            warn_impose_mismatch: "• Pliki o innym rozmiarze: {0}\n  {1}",
+            confirm_impose_scale: "\nKontynuować impozycję ze skalowaniem do użytku?",
+            err_no_pages: "Wybrane źródło nie zawiera żadnych stron!",
+            title_preflight_err: "Błąd Pre-Flight",
+            err_geom_prefix: "Błąd geometrii impozycji:\n\n• ",
+            confirm_warn_prefix: "Proszę potwierdzić:\n\n• ",
+            confirm_warn_suffix: "\n\nKontynuować impozycję?"
+        },
+        zh: {
+            title: "PDF & Folder Imposition " + SCRIPT_VERSION + " — 快速 PDF 与文件夹拼版",
+            unit_mm: "mm",
+            unit_in: "in",
+            lbl_units: "单位:",
+            lbl_lang: "语言:",
+            pnl_presets: "★ 拼版预设 — 一键调用",
+            lbl_preset: "预设:",
+            btn_preset_save: "+ 保存...",
+            btn_preset_upd: "↻ 更新",
+            btn_preset_pin: "★ 置顶 1",
+            tip_preset_del: "删除所选预设",
+            slot_empty: "+ 槽位 ",
+            pnl_source: "1. 文件源 (多页 PDF 或包含 PDF / 图片的文件夹)",
+            rdo_pdf: "单个 PDF 文件",
+            rdo_folder: "文件夹 (PDF + JPG/PNG/TIF/PSD/AI)",
+            btn_browse_pdf: "选择 PDF...",
+            btn_browse_dir: "选择文件夹...",
+            btn_rescan: "↻",
+            tip_rescan: "重新扫描所选 PDF 文件或文件夹",
+            btn_check: "✓ 全部检查",
+            tip_check: "检查文件夹中所有文件的完整性和尺寸一致性",
+            no_source_pdf: "未选择 PDF — 请点击“选择 PDF...”",
+            no_source_dir: "未选择文件夹 — 请点击“选择文件夹...”",
+            pnl_scheme: "2. 拼版方案与双面打印",
+            lbl_scheme: "方案:",
+            schemes: [
+                "1. 顺序连拼 (1, 2, 3, 4...)",
+                "2. 整张重复拼版 (Step & Repeat)",
+                "3. 切堆顺序拼版 (Cut & Stack)"
+            ],
+            short_schemes: ["顺序连拼", "整张重复", "切堆拼版"],
+            lbl_sides: "印刷:",
+            sides: [
+                "4+0 (单面印刷)",
+                "4+4 (正反成对: 1-2, 3-4...)",
+                "4+4 (共用背面: 最后一页/文件)"
+            ],
+            chk_rot_back: "背面旋转 180°",
+            lbl_copies: "每款份数:",
+            lbl_total_items: "总页数:",
+            pnl_card: "3. 拼版单元尺寸 (含出血) 与缩放",
+            lbl_card_w: "单元 宽:",
+            lbl_card_h: "× 高:",
+            btn_from_src: "读取尺寸",
+            tip_from_src: "从所选 PDF 或文件夹第 1 个文件读取尺寸",
+            lbl_photo_presets: "照片 (+出血):",
+            lbl_photo_bleed_tag: "(+2×{0} {1} 出血)",
+            tip_photo_preset: "成品 {0}×{1} {4} + 出血 (2×{2}) = 单元 {3} {4}",
+            lbl_fit: "适配方式:",
+            fits: [
+                "按比例填满单元 (Fill)",
+                "完整适应不裁切 (Fit)",
+                "按安全内边距缩放 (Inset)",
+                "100% 原始比例 (居中)"
+            ],
+            lbl_inset: "内边距:",
+            lbl_autorot: "自动旋转:",
+            autorots: ["逆时针 (–90°)", "顺时针 (+90°)", "关闭 (0°)"],
+            pnl_sheet: "4. 印张尺寸、网格与裁切线",
+            lbl_sheet_w: "印张 宽:",
+            lbl_sheet_h: "高:",
+            chk_auto_grid: "自动网格",
+            lbl_cols: "列:",
+            lbl_rows: "× 行:",
+            btn_auto_grid: "⚡ 自动",
+            lbl_gaps: "间距 X/Y:",
+            lbl_margins: "边距 X/Y:",
+            btn_center: "居中",
+            chk_marks: "裁切线",
+            lbl_bleed: "出血:",
+            tip_bleed_preset: "出血: {0} mm",
+            lbl_offset: "偏移:",
+            lbl_mark_len: "长度:",
+            lbl_mark_wt: "线宽:",
+            chk_slug: "信息条",
+            lbl_theme: "预览主题:",
+            themes: ["深色", "浅色"],
+            btn_flip_sheet: "⇄ 印张 宽↔高",
+            btn_cancel: "关闭",
+            btn_impose: "► 开始拼版",
+            nav_sheet: "印张 ",
+            nav_of: " / ",
+            nav_front: "正面 (第 1 面)",
+            nav_back: "背面 (第 2 面)",
+            default_presets: [
+                "名片 94×54 SRA3 (自动)",
+                "照片 10×15 (+2mm) SRA3",
+                "A5 套装 152×214 SRA3 4+4",
+                "A6 切堆 109×152 SRA3 (Cut&Stack)"
+            ],
+            err_dims_zero: "单元和印张尺寸必须大于 0！",
+            err_bleed_neg: "出血值不能为负数！",
+            err_bleed_exceeds: "出血 ({0}×2) 大于或等于单元尺寸 ({1}×{2})！",
+            err_inset_exceeds: "内边距超过单元尺寸的一半！",
+            warn_inset_lt_bleed: "内边距小于出血值",
+            hint_flip_sheet: " (请尝试旋转印张 ⇄！)",
+            err_grid_overflow: "网格 {0}×{1} ({2}×{3}) 超出印张 {4}×{5} {6} (+{7}/+{8}){9}",
+            warn_marks_edge: "裁切线 ({0} {1}) 超出纸张边缘 (边距 {2}/{3})",
+            warn_odd_parity: "4+4 成对模式下页数为奇数 ({0}) — 最后一面背面为空白",
+            warn_broken_files: "文件夹中损坏/空文件数: {0}",
+            warn_mixed_dims: "文件夹中文件尺寸不一致 ({0} 个) — 将按适配方式缩放",
+            status_warn_sheets: "▲ {0}  |  印张: {1}",
+            status_duplex_flats: " ({0} 面 4+4)",
+            status_ok_summary: "✓ 网格 {0}×{1} ({2} 拼)  |  边距: {3} / {4} {5}  |  用纸: {6} 张{7}",
+            prev_sheet_overflow: "▲ 超出印张 ({0}×{1} {2}): 网格 {3}×{4}",
+            prev_sheet_info: "印张: {0} × {1} {2}  |  边距: {3} / {4} {2}",
+            prev_cell_info: "单元: {0}×{1} {2} (成品 {3}×{4}, 出血 {5})",
+            prev_grid_info: "网格: {0}×{1} ({2} 拼)  |  {3}  |  印张: {4}",
+            src_info_pdf: "ℹ 请选择要拼版的 PDF 文件 (当前为演示预览)",
+            src_err_pdf: "▲ 无法读取 PDF: {0}",
+            src_ok_pdf: "✓ PDF: {0}  |  页数: {1}  |  尺寸 (含出血): {2} × {3} {4}",
+            src_info_dir: "ℹ 请选择包含 PDF 或位图图片 (JPG, PNG, TIF, PSD) 的文件夹",
+            src_err_dir_empty: "▲ 所选文件夹中没有支持的文件 (PDF, JPG, PNG, TIF, PSD, AI)！",
+            src_dpi_note: " [自动 300 DPI，原 {0}×{1}px]",
+            src_raster_lbl: ", 图片: ",
+            src_pages_lbl: ", 页数: ",
+            src_rot_lbl: ", ↻90°: ",
+            warn_better_orient: "提示：旋转印张 ⇄ 可排 {0} 拼 (当前 {1} 拼)！",
+            src_warn_dir: "▲ 文件: {0} ({1}) | 尺寸不同/损坏: {2}",
+            src_ok_dir: "✓ 文件: {0} ({1})  |  尺寸: {2}×{3} {4}{5}",
+            dlg_select_pdf: "选择要拼版的 PDF 文件",
+            dlg_select_dir: "选择包含 PDF 或图片的文件夹",
+            title_preflight: "预检 (Pre-Flight)",
+            msg_preflight_ok: "预检通过！\n\n• 已检查文件总数: {0}\n• 待拼版总页数: {1}\n• 损坏文件: 0\n• 尺寸差异: 0 (所有文件尺寸一致！)",
+            msg_preflight_broken: "损坏/空文件 ({0}):\n  • {1}",
+            msg_preflight_mismatch: "尺寸不同的文件 ({0}):\n  • {1}",
+            msg_preflight_tip: "\n提示：选择“填满 (Fill)”或“适应 (Fit)”模式时，不同尺寸的文件将自动缩放至单元大小。",
+            prompt_preset_name: "请输入预设名称:",
+            confirm_preset_upd: "使用当前设置更新预设“{0}”？",
+            confirm_preset_del: "删除预设“{0}”？",
+            err_no_valid_dir: "所选文件夹中没有有效的图像/PDF 文件！",
+            warn_impose_broken: "• 已跳过损坏文件: {0}\n  {1}",
+            warn_impose_mismatch: "• 尺寸不同的文件: {0}\n  {1}",
+            confirm_impose_scale: "\n是否继续拼版并缩放至单元尺寸？",
+            err_no_pages: "所选来源不包含有效页面！",
+            title_preflight_err: "预检错误",
+            err_geom_prefix: "拼版几何错误:\n\n• ",
+            confirm_warn_prefix: "请确认:\n\n• ",
+            confirm_warn_suffix: "\n\n是否继续拼版？"
+        },
+        ja: {
+            title: "PDF & Folder Imposition " + SCRIPT_VERSION + " — 高速 PDF・フォルダ面付け",
+            unit_mm: "mm",
+            unit_in: "in",
+            lbl_units: "単位:",
+            lbl_lang: "言語:",
+            pnl_presets: "★ 面付けプリセット — ワンクリック呼出",
+            lbl_preset: "プリセット:",
+            btn_preset_save: "+ 保存...",
+            btn_preset_upd: "↻ 更新",
+            btn_preset_pin: "★ スロット1",
+            tip_preset_del: "選択したプリセットを削除",
+            slot_empty: "+ スロット ",
+            pnl_source: "1. データソース (複数ページ PDF または PDF / 画像フォルダ)",
+            rdo_pdf: "単一 PDF ファイル",
+            rdo_folder: "フォルダ (PDF + JPG/PNG/TIF/PSD/AI)",
+            btn_browse_pdf: "PDF を選択...",
+            btn_browse_dir: "フォルダ選択...",
+            btn_rescan: "↻",
+            tip_rescan: "選択した PDF またはフォルダを再スキャン",
+            btn_check: "✓ すべて確認",
+            tip_check: "フォルダ内全ファイルの整合性とサイズ一致を確認",
+            no_source_pdf: "PDF 未選択 —「PDF を選択...」をクリック",
+            no_source_dir: "フォルダ未選択 —「フォルダ選択...」をクリック",
+            pnl_scheme: "2. 面付け方式と両面印刷",
+            lbl_scheme: "方式:",
+            schemes: [
+                "1. 連番面付け N-Up (1, 2, 3, 4...)",
+                "2. 同一面繰り返し (Step & Repeat)",
+                "3. 丁合カットスタック (Cut & Stack)"
+            ],
+            short_schemes: ["連番 N-Up", "Step & Repeat", "Cut & Stack"],
+            lbl_sides: "印刷:",
+            sides: [
+                "4+0 (片面印刷)",
+                "4+4 (表裏ペア: 1-2, 3-4...)",
+                "4+4 (共通裏面: 最終ページ/ファイル)"
+            ],
+            chk_rot_back: "裏面 180°",
+            lbl_copies: "各部数:",
+            lbl_total_items: "対象ページ:",
+            pnl_card: "3. セルサイズ (裁ち落とし含む) と拡大縮小",
+            lbl_card_w: "セル 幅:",
+            lbl_card_h: "× 高:",
+            btn_from_src: "ファイルから",
+            tip_from_src: "選択中の PDF または先頭ファイルからサイズを取得",
+            lbl_photo_presets: "写真 (+塗足し):",
+            lbl_photo_bleed_tag: "(+2×{0} {1} 塗足し)",
+            tip_photo_preset: "仕上 {0}×{1} {4} + 塗足し (2×{2}) = セル {3} {4}",
+            lbl_fit: "配置方法:",
+            fits: [
+                "縦横比を維持して満たす (Fill)",
+                "切り抜きなしで全体収容 (Fit)",
+                "安全内余白で収容 (Inset)",
+                "100% 原寸配置 (中央)"
+            ],
+            lbl_inset: "内余白:",
+            lbl_autorot: "自動回転:",
+            autorots: ["反時計回り (–90°)", "時計回り (+90°)", "オフ (0°)"],
+            pnl_sheet: "4. 印刷用紙、グリッド、トンボ設定",
+            lbl_sheet_w: "用紙 幅:",
+            lbl_sheet_h: "高:",
+            chk_auto_grid: "自動グリッド",
+            lbl_cols: "列:",
+            lbl_rows: "× 行:",
+            btn_auto_grid: "⚡ 自動",
+            lbl_gaps: "間隔 X/Y:",
+            lbl_margins: "余白 X/Y:",
+            btn_center: "中央",
+            chk_marks: "トンボ",
+            lbl_bleed: "塗足し:",
+            tip_bleed_preset: "裁ち落とし: {0} mm",
+            lbl_offset: "オフセット:",
+            lbl_mark_len: "長さ:",
+            lbl_mark_wt: "線幅:",
+            chk_slug: "情報スラッグ",
+            lbl_theme: "プレビュー:",
+            themes: ["ダーク", "ライト"],
+            btn_flip_sheet: "⇄ 用紙 幅↔高",
+            btn_cancel: "閉じる",
+            btn_impose: "► 面付けを実行",
+            nav_sheet: "用紙 ",
+            nav_of: " / ",
+            nav_front: "面 1 (表面)",
+            nav_back: "面 2 (裏面)",
+            default_presets: [
+                "名刺 94×54 SRA3 (自動)",
+                "写真 10×15 (+2mm) SRA3",
+                "A5 セット 152×214 SRA3 4+4",
+                "A6 スタック 109×152 SRA3 (Cut&Stack)"
+            ],
+            err_dims_zero: "セルと用紙のサイズは 0 より大きくしてください！",
+            err_bleed_neg: "裁ち落としは負の値にできません！",
+            err_bleed_exceeds: "裁ち落とし ({0}×2) がセルサイズ ({1}×{2}) を超えています！",
+            err_inset_exceeds: "内余白 (Inset) がセルの半分を超えています！",
+            warn_inset_lt_bleed: "内余白が裁ち落としより小さいです",
+            hint_flip_sheet: " (用紙を回転 ⇄ してみてください！)",
+            err_grid_overflow: "グリッド {0}×{1} ({2}×{3}) が用紙 {4}×{5} {6} (+{7}/+{8}) を超過しています{9}",
+            warn_marks_edge: "トンボ ({0} {1}) が用紙端からはみ出します (余白 {2}/{3})",
+            warn_odd_parity: "4+4 ペアモードでページ数が奇数 ({0}) です — 最終裏面は空白になります",
+            warn_broken_files: "破損/空ファイル数: {0}",
+            warn_mixed_dims: "サイズの異なるファイルが混在 ({0} 件) — 配置方法で調整されます",
+            status_warn_sheets: "▲ {0}  |  用紙: {1}",
+            status_duplex_flats: " ({0} 面 4+4)",
+            status_ok_summary: "✓ {0}×{1} ({2} 面)  |  余白: {3} / {4} {5}  |  用紙: {6} 枚{7}",
+            prev_sheet_overflow: "▲ 用紙はみ出し ({0}×{1} {2}): グリッド {3}×{4}",
+            prev_sheet_info: "用紙: {0} × {1} {2}  |  余白: {3} / {4} {2}",
+            prev_cell_info: "セル: {0}×{1} {2} (仕上 {3}×{4}, 塗足し {5})",
+            prev_grid_info: "グリッド: {0}×{1} ({2} 面)  |  {3}  |  用紙: {4}",
+            src_info_pdf: "ℹ 面付けする PDF を選択してください (デモプレビュー表示中)",
+            src_err_pdf: "▲ PDF の読み込みに失敗しました: {0}",
+            src_ok_pdf: "✓ PDF: {0}  |  ページ: {1}  |  サイズ (塗足し込): {2} × {3} {4}",
+            src_info_dir: "ℹ PDF または画像 (JPG, PNG, TIF, PSD) のフォルダを選択してください",
+            src_err_dir_empty: "▲ 対応ファイル (PDF, JPG, PNG, TIF, PSD, AI) が見つかりません！",
+            src_dpi_note: " [自動 300 DPI ({0}×{1}px)]",
+            src_raster_lbl: ", 画像: ",
+            src_pages_lbl: ", ページ: ",
+            src_rot_lbl: ", ↻90°: ",
+            warn_better_orient: "ヒント: 用紙を回転 ⇄ すると {1} 面 → {0} 面入ります！",
+            src_warn_dir: "▲ ファイル: {0} ({1}) | サイズ違い/破損: {2}",
+            src_ok_dir: "✓ ファイル: {0} ({1})  |  サイズ: {2}×{3} {4}{5}",
+            dlg_select_pdf: "面付け用 PDF ファイルを選択",
+            dlg_select_dir: "PDF または画像フォルダを選択",
+            title_preflight: "プリフライト確認",
+            msg_preflight_ok: "確認が完了しました！\n\n• 確認ファイル数: {0}\n• 面付け対象ページ数: {1}\n• 破損ファイル: 0\n• サイズ不一致: 0 (すべて一致しています！)",
+            msg_preflight_broken: "破損/空ファイル ({0}):\n  • {1}",
+            msg_preflight_mismatch: "サイズが異なるファイル ({0}):\n  • {1}",
+            msg_preflight_tip: "\nヒント: 「Fill」または「Fit」モードでは自動的にセルサイズへ調整されます。",
+            prompt_preset_name: "プリセット名を入力してください:",
+            confirm_preset_upd: "プリセット「{0}」を現在の設定で更新しますか？",
+            confirm_preset_del: "プリセット「{0}」を削除しますか？",
+            err_no_valid_dir: "選択したフォルダに有効な画像/PDF ファイルがありません！",
+            warn_impose_broken: "• スキップされた破損ファイル: {0}\n  {1}",
+            warn_impose_mismatch: "• サイズが異なるファイル: {0}\n  {1}",
+            confirm_impose_scale: "\nセルサイズに合わせて拡大縮小し、面付けを続行しますか？",
+            err_no_pages: "選択したソースに有効なページがありません！",
+            title_preflight_err: "プリフライトエラー",
+            err_geom_prefix: "面付けレイアウトエラー:\n\n• ",
+            confirm_warn_prefix: "ご確認ください:\n\n• ",
+            confirm_warn_suffix: "\n\n面付けを続行しますか？"
+        }
+    };
+
+    function getLangIndex(code) {
+        for (var i = 0; i < LANG_LIST.length; i++) {
+            if (LANG_LIST[i].code === code) return i;
+        }
+        return 0;
+    }
+
+    function detectSystemLang() {
+        var defLang = "en";
+        try {
+            if (typeof Locale !== "undefined" && typeof app !== "undefined") {
+                var loc = app.locale;
+                if (loc == Locale.RUSSIAN_LOCALE) defLang = "ru";
+                else if (loc == Locale.GERMAN_LOCALE) defLang = "de";
+                else if (loc == Locale.FRENCH_LOCALE) defLang = "fr";
+                else if (loc == Locale.SPANISH_LOCALE) defLang = "es";
+                else if (loc == Locale.ITALIAN_LOCALE) defLang = "it";
+                else if (loc == Locale.PORTUGUESE_LOCALE || loc == Locale.BRAZILIAN_PORTUGUESE_LOCALE) defLang = "pt";
+                else if (loc == Locale.POLISH_LOCALE) defLang = "pl";
+                else if (loc == Locale.SIMPLIFIED_CHINESE_LOCALE || loc == Locale.TRADITIONAL_CHINESE_LOCALE) defLang = "zh";
+                else if (loc == Locale.JAPANESE_LOCALE) defLang = "ja";
+            }
+        } catch (eL) {}
+        return defLang;
+    }
+
+    var CARD_PRESETS_MM = [["216", "303"], ["152", "214"], ["150", "110"], ["94", "54"]];
+    var SHEET_PRESETS_MM = [["320", "450"], ["450", "320"], ["320", "470"], ["210", "297"]];
+    var CARD_PRESETS_IN = [["8.5", "11"], ["5.5", "8.5"], ["4", "6"], ["3.5", "2"]];
+    var SHEET_PRESETS_IN = [["13", "19"], ["19", "13"], ["12", "18"], ["8.5", "11"]];
+
+    // Popular Photo Trim Sizes (Bleed 2*bleed is added automatically on 1-click!)
+    var PHOTO_TRIM_MM = [[100, 150], [150, 200], [200, 300], [300, 400]];
+    var PHOTO_TRIM_IN = [[4, 6], [6, 8], [8, 12], [12, 16]];
+
+    var DEFAULT_JOB_PRESETS = [
+        {
+            name: "Визитка 94×54 SRA3 (Авто)",
+            unit: "mm", schemeIdx: 0, sidesIdx: 0, rotBack180: false, copies: 1,
+            cardW: 94, cardH: 54, fitIdx: 0, inset: 5, autoRotIdx: 0,
+            sheetW: 320, sheetH: 450, autoGrid: true, cols: 3, rows: 8,
+            gapX: 0, gapY: 0, marginX: "Auto", marginY: "Auto",
+            drawMarks: true, bleed: 2, offset: 0, markLen: 3, markWeight: 0.25, drawSlug: true
+        },
+        {
+            name: "Фото 10×15 (+2мм) SRA3",
+            unit: "mm", schemeIdx: 0, sidesIdx: 0, rotBack180: false, copies: 1,
+            cardW: 104, cardH: 154, fitIdx: 0, inset: 5, autoRotIdx: 0,
+            sheetW: 450, sheetH: 320, autoGrid: true, cols: 4, rows: 2,
+            gapX: 0, gapY: 0, marginX: "Auto", marginY: "Auto",
+            drawMarks: true, bleed: 2, offset: 0, markLen: 3, markWeight: 0.25, drawSlug: true
+        },
+        {
+            name: "Комплекты А5 152×214 SRA3 4+4",
+            unit: "mm", schemeIdx: 1, sidesIdx: 1, rotBack180: false, copies: 1,
+            cardW: 152, cardH: 214, fitIdx: 0, inset: 5, autoRotIdx: 0,
+            sheetW: 450, sheetH: 320, autoGrid: true, cols: 2, rows: 1,
+            gapX: 0, gapY: 0, marginX: "Auto", marginY: "Auto",
+            drawMarks: true, bleed: 2, offset: 1, markLen: 3, markWeight: 0.25, drawSlug: true
+        },
+        {
+            name: "Стопа А6 109×152 SRA3 (Cut&Stack)",
+            unit: "mm", schemeIdx: 2, sidesIdx: 0, rotBack180: false, copies: 1,
+            cardW: 109, cardH: 152, fitIdx: 0, inset: 5, autoRotIdx: 0,
+            sheetW: 450, sheetH: 320, autoGrid: true, cols: 4, rows: 2,
+            gapX: 0, gapY: 0, marginX: "Auto", marginY: "Auto",
+            drawMarks: true, bleed: 2, offset: 0, markLen: 3, markWeight: 0.25, drawSlug: true
+        }
+    ];
+
+    // ------------------------------------------------------------------------
+    // 3. PERSISTENT SETTINGS & PRESETS STORAGE
+    // ------------------------------------------------------------------------
+    function getScriptFolder() {
+        try {
+            if (typeof app !== "undefined" && app.activeScript) {
+                var f = new File(app.activeScript);
+                if (f && f.parent && f.parent.exists) return f.parent;
+            }
+        } catch (e) {}
+        try {
+            var f2 = new File($.fileName);
+            if (f2 && f2.parent && f2.parent.exists) return f2.parent;
+        } catch (e2) {}
+        return Folder.temp;
+    }
+
+    var scriptDir = getScriptFolder();
+    var presetsFile = new File(scriptDir.fsName + "/PDF_Imposition_presets.json");
+
+    function loadAppState() {
+        var data = null;
+        if (presetsFile.exists) {
+            try {
+                presetsFile.encoding = "UTF-8";
+                if (presetsFile.open("r")) {
+                    var txt = presetsFile.read();
+                    presetsFile.close();
+                    data = JSONLite.parse(txt);
+                }
+            } catch (e) {}
+        }
+        if (!data) {
+            try {
+                var lbl = app.extractLabel("PDF_Imposition_v8_State");
+                if (lbl) data = JSONLite.parse(lbl);
+            } catch (e2) {}
+        }
+        if (!data || typeof data !== "object") data = {};
+
+        // Migrate legacy v7 folder/settings if upgrading
+        if (!data.lastSettings) {
+            try {
+                var legF = app.extractLabel("PDF_Imposition_Folder_Settings");
+                var legP = app.extractLabel("PDF_Imposition_Settings");
+                var leg = legF ? JSONLite.parse(legF) : (legP ? JSONLite.parse(legP) : null);
+                if (leg) {
+                    data.lastSettings = {
+                        unit: leg.unit || "mm",
+                        sourceMode: leg.folderPath ? "folder" : "pdf",
+                        folderPath: leg.folderPath || "",
+                        cardW: parseNum(leg.cardW, 94),
+                        cardH: parseNum(leg.cardH, 54),
+                        sheetW: parseNum(leg.sheetW, 320),
+                        sheetH: parseNum(leg.sheetH, 450),
+                        bleed: parseNum(leg.bleed, 2),
+                        offset: parseNum(leg.offset, 0),
+                        markLen: parseNum(leg.markLen, 3),
+                        gapX: parseNum(leg.gapX, 0),
+                        gapY: parseNum(leg.gapY, 0),
+                        marginX: leg.marginX || "Auto",
+                        marginY: leg.marginY || "Auto"
+                    };
+                }
+            } catch (eLeg) {}
+        }
+
+        if (!data.lang || !LOC[data.lang]) {
+            data.lang = detectSystemLang();
+        }
+        if (!data.jobPresets || !(data.jobPresets instanceof Array) || data.jobPresets.length === 0) {
+            var defNames = (LOC[data.lang] && LOC[data.lang].default_presets) ? LOC[data.lang].default_presets : LOC.en.default_presets;
+            data.jobPresets = [];
+            for (var dp = 0; dp < DEFAULT_JOB_PRESETS.length; dp++) {
+                var clone = {};
+                for (var dk in DEFAULT_JOB_PRESETS[dp]) {
+                    if (DEFAULT_JOB_PRESETS[dp].hasOwnProperty(dk)) clone[dk] = DEFAULT_JOB_PRESETS[dp][dk];
+                }
+                if (defNames && defNames[dp]) clone.name = defNames[dp];
+                data.jobPresets.push(clone);
+            }
+        }
+        return data;
+    }
+
+    function saveAppState(stateObj) {
+        var jsonStr = JSONLite.stringify(stateObj);
+        try {
+            presetsFile.encoding = "UTF-8";
+            if (presetsFile.open("w")) {
+                presetsFile.write(jsonStr);
+                presetsFile.close();
+            }
+        } catch (e) {}
+        try {
+            app.insertLabel("PDF_Imposition_v8_State", jsonStr);
+        } catch (e2) {}
+    }
+
+    // ------------------------------------------------------------------------
+    // 4. GRAPHIC / PDF INSPECTION, BINARY PAGE COUNTER & FOLDER SCANNER
+    // ------------------------------------------------------------------------
+    var SUPPORTED_FILE_RE = /\.(pdf|jpg|jpeg|png|tif|tiff|psd|ai|eps|bmp|webp)$/i;
+    var RASTER_FILE_RE    = /\.(jpg|jpeg|png|tif|tiff|psd|bmp|webp)$/i;
+    var PDF_LIKE_RE       = /\.(pdf|ai)$/i;
+
+    function isPdfLikeFile(file) {
+        return Boolean(file && PDF_LIKE_RE.test(file.name));
+    }
+
+    function isRasterFile(file) {
+        return Boolean(file && RASTER_FILE_RE.test(file.name));
+    }
+
+    function naturalCompareFiles(a, b) {
+        var nameA = "";
+        var nameB = "";
+        try { nameA = File.decode(a.name).toLowerCase(); } catch (e1) { nameA = String(a.name).toLowerCase(); }
+        try { nameB = File.decode(b.name).toLowerCase(); } catch (e2) { nameB = String(b.name).toLowerCase(); }
+        var re = /(\d+)|(\D+)/g;
+        var tokensA = nameA.match(re) || [];
+        var tokensB = nameB.match(re) || [];
+        while (tokensA.length > 0 && tokensB.length > 0) {
+            var aPart = tokensA.shift();
+            var bPart = tokensB.shift();
+            var aNum = parseFloat(aPart);
+            var bNum = parseFloat(bPart);
+            var aIsNum = !isNaN(aNum) && /^\d+$/.test(aPart);
+            var bIsNum = !isNaN(bNum) && /^\d+$/.test(bPart);
+            if (aIsNum && bIsNum) {
+                if (aNum !== bNum) return aNum - bNum;
+            } else if (aPart !== bPart) {
+                return (aPart < bPart) ? -1 : 1;
+            }
+        }
+        return tokensA.length - tokensB.length;
+    }
+
+    function safePlaceGraphic(rect, file, pgNum) {
+        if (isPdfLikeFile(file)) {
+            app.pdfPlacePreferences.pageNumber = pgNum || 1;
+            try {
+                app.pdfPlacePreferences.pdfCrop = PDFCrop.CROP_BLEED;
+                return rect.place(file)[0];
+            } catch (e1) {}
+            try {
+                app.pdfPlacePreferences.pdfCrop = PDFCrop.CROP_MEDIA;
+                return rect.place(file)[0];
+            } catch (e2) {}
+            try {
+                app.pdfPlacePreferences.pdfCrop = PDFCrop.cropBleed;
+                return rect.place(file)[0];
+            } catch (e3) {}
+            try {
+                app.pdfPlacePreferences.pdfCrop = PDFCrop.cropMedia;
+                return rect.place(file)[0];
+            } catch (e4) {}
+        }
+        return rect.place(file)[0];
+    }
+
+    function createHiddenProbeDoc() {
+        var d = app.documents.add(false);
+        d.viewPreferences.horizontalMeasurementUnits = MeasurementUnits.MILLIMETERS;
+        d.viewPreferences.verticalMeasurementUnits = MeasurementUnits.MILLIMETERS;
+        d.viewPreferences.rulerOrigin = RulerOrigin.PAGE_ORIGIN;
+        try { d.zeroPoint = [0, 0]; } catch (e) {}
+        return d;
+    }
+
+    function countPdfPagesInProbeRect(probeRect, file) {
+        if (!isPdfLikeFile(file)) return 1;
+        try {
+            var first = safePlaceGraphic(probeRect, file, 1);
+            if (!first || !first.pdfAttributes) return 1;
+
+            // Fast check if 1-page PDF (most common in folders!)
+            var second = safePlaceGraphic(probeRect, file, 2);
+            if (!second || !second.pdfAttributes || second.pdfAttributes.pageNumber !== 2) {
+                return 1;
+            }
+
+            var k = 2;
+            while (k <= 9999) {
+                var testPg = k * 2;
+                var testItm = safePlaceGraphic(probeRect, file, testPg);
+                if (testItm && testItm.pdfAttributes && testItm.pdfAttributes.pageNumber === testPg) {
+                    k = testPg;
+                } else {
+                    break;
+                }
+            }
+            var low = k;
+            var high = k * 2 - 1;
+            while (low <= high) {
+                var mid = Math.floor((low + high) / 2);
+                var midItm = safePlaceGraphic(probeRect, file, mid);
+                if (midItm && midItm.pdfAttributes && midItm.pdfAttributes.pageNumber === mid) {
+                    low = mid + 1;
+                } else {
+                    high = mid - 1;
+                }
+            }
+            return Math.max(1, high);
+        } catch (e) {
+            return 1;
+        }
+    }
+
+    function measureGraphicInProbeRect(probeRect, file, pgNum) {
+        var info = {
+            valid: false,
+            widthMM: 94,
+            heightMM: 54,
+            rawWidthMM: 94,
+            rawHeightMM: 54,
+            isRaster: isRasterFile(file),
+            ppiX: 0,
+            ppiY: 0,
+            pxW: 0,
+            pxH: 0,
+            normalized300: false,
+            error: ""
+        };
+        if (!file || !file.exists) {
+            info.error = "File missing";
+            return info;
+        }
+        try {
+            if (file.length !== undefined && file.length === 0) {
+                info.error = "Empty 0-byte file";
+                return info;
+            }
+        } catch (eLen) {}
+
+        try {
+            var item = safePlaceGraphic(probeRect, file, pgNum || 1);
+            if (!item && probeRect.allGraphics && probeRect.allGraphics.length > 0) {
+                item = probeRect.allGraphics[0];
+            }
+            if (!item) {
+                info.error = "Unreadable graphic";
+                return info;
+            }
+            var b = item.geometricBounds; // [T, L, B, R] in mm
+            var rw = Math.abs(b[3] - b[1]);
+            var rh = Math.abs(b[2] - b[0]);
+            if (rw <= 0.05 || rh <= 0.05) {
+                info.error = "Zero dimensions";
+                return info;
+            }
+
+            info.rawWidthMM = Math.round(rw * 100) / 100;
+            info.rawHeightMM = Math.round(rh * 100) / 100;
+            info.widthMM = Math.round(rw * 10) / 10;
+            info.heightMM = Math.round(rh * 10) / 10;
+
+            if (info.isRaster && item.actualPpi && item.actualPpi.length >= 2) {
+                var ppiX = parseFloat(item.actualPpi[0]) || 72;
+                var ppiY = parseFloat(item.actualPpi[1]) || ppiX;
+                info.ppiX = Math.round(ppiX);
+                info.ppiY = Math.round(ppiY);
+                info.pxW = Math.round((rw / 25.4) * ppiX);
+                info.pxH = Math.round((rh / 25.4) * ppiY);
+
+                // Normalize low-DPI web/camera raster images (<= 96 DPI and > 200 mm) to print 300 DPI!
+                if (ppiX <= 96.5 && (rw > 200 || rh > 200) && info.pxW > 50 && info.pxH > 50) {
+                    info.widthMM = Math.round((info.pxW / 300.0) * 25.4 * 10) / 10;
+                    info.heightMM = Math.round((info.pxH / 300.0) * 25.4 * 10) / 10;
+                    info.normalized300 = true;
+                }
+            }
+            info.valid = true;
+        } catch (ePlace) {
+            info.error = ePlace.message || String(ePlace);
+        }
+        return info;
+    }
+
+    // Ultra-fast binary JPEG (SOF + JFIF + EXIF Orientation 1..8) & PNG (IHDR + pHYs) header inspector (~0.1ms/photo, zero InDesign docs!)
+    function fastMeasureJpegOrPng(file) {
+        if (!file || !file.exists || !/\.(jpe?g|png)$/i.test(file.name)) return null;
+        try {
+            if (file.length !== undefined && file.length === 0) {
+                return { valid: false, error: "Empty 0-byte file" };
+            }
+        } catch (eL) {}
+
+        var pxW = 0, pxH = 0, ppiX = 72, ppiY = 72, exifOrient = 1;
+        var opened = false;
+        try {
+            file.encoding = "BINARY";
+            if (!file.open("r")) return null;
+            opened = true;
+            var head = file.read(32);
+            if (!head || head.length < 24) { file.close(); return null; }
+
+            // 1. PNG Signature: 89 50 4E 47 0D 0A 1A 0A + IHDR
+            if ((head.charCodeAt(0) & 0xFF) === 0x89 && head.charCodeAt(1) === 0x50 &&
+                head.charCodeAt(2) === 0x4E && head.charCodeAt(3) === 0x47 &&
+                head.substring(12, 16) === "IHDR") {
+                pxW = ((head.charCodeAt(16) & 0xFF) * 16777216) + ((head.charCodeAt(17) & 0xFF) << 16) + ((head.charCodeAt(18) & 0xFF) << 8) + (head.charCodeAt(19) & 0xFF);
+                pxH = ((head.charCodeAt(20) & 0xFF) * 16777216) + ((head.charCodeAt(21) & 0xFF) << 16) + ((head.charCodeAt(22) & 0xFF) << 8) + (head.charCodeAt(23) & 0xFF);
+
+                var more = head + (file.read(2048) || "");
+                var pos = 8;
+                while (pos + 12 <= more.length) {
+                    var cLen = ((more.charCodeAt(pos) & 0xFF) * 16777216) + ((more.charCodeAt(pos + 1) & 0xFF) << 16) + ((more.charCodeAt(pos + 2) & 0xFF) << 8) + (more.charCodeAt(pos + 3) & 0xFF);
+                    var cType = more.substring(pos + 4, pos + 8);
+                    if (cType === "pHYs" && cLen === 9 && pos + 17 <= more.length) {
+                        var ppuX = ((more.charCodeAt(pos + 8) & 0xFF) * 16777216) + ((more.charCodeAt(pos + 9) & 0xFF) << 16) + ((more.charCodeAt(pos + 10) & 0xFF) << 8) + (more.charCodeAt(pos + 11) & 0xFF);
+                        var ppuY = ((more.charCodeAt(pos + 12) & 0xFF) * 16777216) + ((more.charCodeAt(pos + 13) & 0xFF) << 16) + ((more.charCodeAt(pos + 14) & 0xFF) << 8) + (more.charCodeAt(pos + 15) & 0xFF);
+                        var unitSpec = more.charCodeAt(pos + 16) & 0xFF;
+                        if (unitSpec === 1 && ppuX > 0) {
+                            ppiX = Math.round(ppuX * 0.0254);
+                            ppiY = (ppuY > 0) ? Math.round(ppuY * 0.0254) : ppiX;
+                        }
+                        break;
+                    }
+                    if (cType === "IDAT" || cType === "IEND" || cLen < 0) break;
+                    pos += 12 + cLen;
+                }
+                file.close();
+                opened = false;
+            }
+            // 2. JPEG Signature: FF D8
+            else if ((head.charCodeAt(0) & 0xFF) === 0xFF && (head.charCodeAt(1) & 0xFF) === 0xD8) {
+                if (typeof file.seek === "function") file.seek(2);
+                else { file.close(); file.open("r"); file.read(2); }
+
+                var hasExifDpi = false;
+                var guard = 0;
+                while (guard++ < 256) {
+                    var mh = file.read(2);
+                    if (!mh || mh.length < 2) break;
+                    var b0 = mh.charCodeAt(0) & 0xFF;
+                    var marker = mh.charCodeAt(1) & 0xFF;
+                    while (b0 !== 0xFF) {
+                        b0 = marker;
+                        var nb = file.read(1);
+                        if (!nb || nb.length < 1) { marker = 0xD9; break; }
+                        marker = nb.charCodeAt(0) & 0xFF;
+                    }
+                    while (marker === 0xFF) {
+                        var nb2 = file.read(1);
+                        if (!nb2 || nb2.length < 1) { marker = 0xD9; break; }
+                        marker = nb2.charCodeAt(0) & 0xFF;
+                    }
+                    if (marker === 0xD9 || marker === 0xDA) break;
+                    if (marker === 0x01 || (marker >= 0xD0 && marker <= 0xD7)) continue;
+
+                    var lb = file.read(2);
+                    if (!lb || lb.length < 2) break;
+                    var segLen = ((lb.charCodeAt(0) & 0xFF) << 8) | (lb.charCodeAt(1) & 0xFF);
+                    if (segLen < 2) break;
+                    var bodyLen = segLen - 2;
+
+                    var isSof = (marker >= 0xC0 && marker <= 0xCF && marker !== 0xC4 && marker !== 0xC8 && marker !== 0xCC);
+                    if (isSof && bodyLen >= 5) {
+                        var sof = file.read(bodyLen);
+                        if (sof && sof.length >= 5) {
+                            pxH = ((sof.charCodeAt(1) & 0xFF) << 8) | (sof.charCodeAt(2) & 0xFF);
+                            pxW = ((sof.charCodeAt(3) & 0xFF) << 8) | (sof.charCodeAt(4) & 0xFF);
+                        }
+                        break;
+                    } else if (marker === 0xE0 && bodyLen >= 12) {
+                        var app0 = file.read(bodyLen);
+                        if (app0 && app0.length >= 12 && app0.substring(0, 5) === "JFIF\x00" && !hasExifDpi) {
+                            var jUnits = app0.charCodeAt(7) & 0xFF;
+                            var jX = ((app0.charCodeAt(8) & 0xFF) << 8) | (app0.charCodeAt(9) & 0xFF);
+                            var jY = ((app0.charCodeAt(10) & 0xFF) << 8) | (app0.charCodeAt(11) & 0xFF);
+                            if (jUnits === 1 && jX > 0) { ppiX = jX; ppiY = jY || jX; }
+                            else if (jUnits === 2 && jX > 0) { ppiX = Math.round(jX * 2.54); ppiY = Math.round((jY || jX) * 2.54); }
+                        }
+                    } else if (marker === 0xE1 && bodyLen >= 14) {
+                        var readCap = Math.min(bodyLen, 16384);
+                        var app1 = file.read(readCap);
+                        if (bodyLen > readCap) {
+                            if (typeof file.seek === "function") file.seek(bodyLen - readCap, 1);
+                            else file.read(bodyLen - readCap);
+                        }
+                        if (app1 && app1.length >= 14 && app1.substring(0, 6) === "Exif\x00\x00") {
+                            var t0 = 6;
+                            var le = (app1.substring(t0, t0 + 2) === "II");
+                            var be = (app1.substring(t0, t0 + 2) === "MM");
+                            if (le || be) {
+                                var u16 = function (off) {
+                                    if (off + 2 > app1.length) return 0;
+                                    var a = app1.charCodeAt(off) & 0xFF, b = app1.charCodeAt(off + 1) & 0xFF;
+                                    return le ? (a | (b << 8)) : ((a << 8) | b);
+                                };
+                                var u32 = function (off) {
+                                    if (off + 4 > app1.length) return 0;
+                                    var a = app1.charCodeAt(off) & 0xFF, b = app1.charCodeAt(off + 1) & 0xFF,
+                                        c = app1.charCodeAt(off + 2) & 0xFF, d = app1.charCodeAt(off + 3) & 0xFF;
+                                    return le ? (a + (b << 8) + (c << 16) + d * 16777216) : (a * 16777216 + (b << 16) + (c << 8) + d);
+                                };
+                                var ifdOff = u32(t0 + 4);
+                                var dirStart = t0 + ifdOff;
+                                if (ifdOff >= 8 && dirStart + 2 <= app1.length) {
+                                    var nEnt = u16(dirStart);
+                                    var resUnit = 2, xResNum = 0, xResDen = 1;
+                                    for (var ei = 0; ei < nEnt && ei < 64; ei++) {
+                                        var eo = dirStart + 2 + ei * 12;
+                                        if (eo + 12 > app1.length) break;
+                                        var tag = u16(eo);
+                                        if (tag === 0x0112) {
+                                            var ov = u16(eo + 8);
+                                            if (ov >= 1 && ov <= 8) exifOrient = ov;
+                                        } else if (tag === 0x0128) {
+                                            resUnit = u16(eo + 8);
+                                        } else if (tag === 0x011A) {
+                                            var ro = t0 + u32(eo + 8);
+                                            if (ro + 8 <= app1.length) {
+                                                xResNum = u32(ro);
+                                                xResDen = u32(ro + 4) || 1;
+                                            }
+                                        }
+                                    }
+                                    if (xResNum > 0 && xResDen > 0) {
+                                        var rx = xResNum / xResDen;
+                                        if (resUnit === 2 && rx > 1) { ppiX = Math.round(rx); ppiY = ppiX; hasExifDpi = true; }
+                                        else if (resUnit === 3 && rx > 1) { ppiX = Math.round(rx * 2.54); ppiY = ppiX; hasExifDpi = true; }
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        if (typeof file.seek === "function") file.seek(bodyLen, 1);
+                        else file.read(bodyLen);
+                    }
+                }
+                file.close();
+                opened = false;
+            } else {
+                file.close();
+                return null;
+            }
+        } catch (eBin) {
+            if (opened) { try { file.close(); } catch (eCl) {} }
+            return null;
+        }
+
+        if (pxW <= 0 || pxH <= 0) return null;
+        if (exifOrient >= 5 && exifOrient <= 8) {
+            var tmpPx = pxW;
+            pxW = pxH;
+            pxH = tmpPx;
+        }
+        if (ppiX <= 0) ppiX = 72;
+        if (ppiY <= 0) ppiY = ppiX;
+
+        var rw = (pxW / ppiX) * 25.4;
+        var rh = (pxH / ppiY) * 25.4;
+        var norm300 = false;
+        var wMM = Math.round(rw * 10) / 10;
+        var hMM = Math.round(rh * 10) / 10;
+
+        if (ppiX <= 96.5 && (rw > 200 || rh > 200) && pxW > 50 && pxH > 50) {
+            wMM = Math.round((pxW / 300.0) * 25.4 * 10) / 10;
+            hMM = Math.round((pxH / 300.0) * 25.4 * 10) / 10;
+            norm300 = true;
+        }
+
+        return {
+            valid: true,
+            widthMM: wMM,
+            heightMM: hMM,
+            rawWidthMM: Math.round(rw * 100) / 100,
+            rawHeightMM: Math.round(rh * 100) / 100,
+            isRaster: true,
+            ppiX: ppiX,
+            ppiY: ppiY,
+            pxW: pxW,
+            pxH: pxH,
+            exifOrient: exifOrient,
+            normalized300: norm300,
+            error: ""
+        };
+    }
+
+    function willItemAutoRotate(item, cellW, cellH, autoRotStr) {
+        if (!item || !item.wMM || !item.hMM || autoRotStr === "off") return false;
+        if (Math.abs(cellW - cellH) <= 0.5 || Math.abs(item.wMM - item.hMM) <= 0.5) return false;
+        return (cellW > cellH) !== (item.wMM > item.hMM);
+    }
+
+    function inspectSinglePdfSource(pdfFile) {
+        var res = {
+            valid: false,
+            file: pdfFile,
+            pageCount: 0,
+            firstDim: null,
+            items: [],
+            pdfCount: 0,
+            rasterCount: 0,
+            errors: []
+        };
+        if (!pdfFile || !pdfFile.exists) return res;
+
+        var probeDoc = createHiddenProbeDoc();
+        try {
+            var probeRect = probeDoc.pages[0].rectangles.add();
+            var m = measureGraphicInProbeRect(probeRect, pdfFile, 1);
+            if (!m.valid) {
+                res.errors.push(pdfFile.name + ": " + (m.error || "Invalid PDF"));
+                return res;
+            }
+            var pgCount = countPdfPagesInProbeRect(probeRect, pdfFile);
+            res.valid = true;
+            res.pageCount = pgCount;
+            res.firstDim = m;
+            res.pdfCount = 1;
+            var cleanName = "";
+            try { cleanName = File.decode(pdfFile.name); } catch (eD) { cleanName = pdfFile.name; }
+            for (var p = 1; p <= pgCount; p++) {
+                res.items.push({
+                    file: pdfFile,
+                    pageNum: p,
+                    isRaster: m.isRaster,
+                    wMM: m.widthMM,
+                    hMM: m.heightMM,
+                    label: cleanName + " [p." + p + "]",
+                    shortNum: p
+                });
+            }
+        } finally {
+            try { probeDoc.close(SaveOptions.NO); } catch (eC) {}
+        }
+        return res;
+    }
+
+    function scanFolderSupportedFiles(folder) {
+        var list = [];
+        if (!folder || !folder.exists) return list;
+        var all = folder.getFiles();
+        if (!all) return list;
+        for (var i = 0; i < all.length; i++) {
+            var f = all[i];
+            if ((f instanceof File) && !f.hidden && f.name.indexOf("._") !== 0 && SUPPORTED_FILE_RE.test(f.name)) {
+                list.push(f);
+            }
+        }
+        list.sort(naturalCompareFiles);
+        return list;
+    }
+
+    function inspectFolderSource(folder, deepVerifyAll, autoRotAllowsSwap) {
+        var res = {
+            valid: false,
+            folder: folder,
+            files: [],
+            items: [],
+            firstDim: null,
+            pdfCount: 0,
+            rasterCount: 0,
+            multiPagePdfs: 0,
+            isPhotoBatch: false,
+            mismatchedFiles: [],
+            brokenFiles: []
+        };
+        if (!folder || !folder.exists) return res;
+
+        var files = scanFolderSupportedFiles(folder);
+        res.files = files;
+        if (files.length === 0) return res;
+
+        var probeDoc = null;
+        var probeRect = null;
+        function ensureProbeRect() {
+            if (!probeDoc) {
+                probeDoc = createHiddenProbeDoc();
+                probeRect = probeDoc.pages[0].rectangles.add();
+            }
+            return probeRect;
+        }
+
+        try {
+            var refW = 0, refH = 0;
+            var seqNum = 1;
+            var rawMismatches = [];
+            var allNormCameraPhotos = true;
+
+            for (var i = 0; i < files.length; i++) {
+                var f = files[i];
+                var isRast = isRasterFile(f);
+                if (isRast) res.rasterCount++;
+                else {
+                    res.pdfCount++;
+                    allNormCameraPhotos = false;
+                }
+
+                var cleanName = "";
+                try { cleanName = File.decode(f.name); } catch (eN) { cleanName = f.name; }
+
+                // Fast binary header check works on ALL JPG/PNG files in sub-millisecond time!
+                var fastM = isRast ? fastMeasureJpegOrPng(f) : null;
+                var shouldProbeInDesign = (!fastM) && ((!res.firstDim) || deepVerifyAll || (i < 12));
+                var m = fastM;
+                if (!m && shouldProbeInDesign) {
+                    m = measureGraphicInProbeRect(ensureProbeRect(), f, 1);
+                }
+
+                if (m) {
+                    if (!m.valid) {
+                        res.brokenFiles.push(cleanName + " (" + (m.error || "broken") + ")");
+                        continue;
+                    }
+                    if (!m.normalized300 || (m.pxW < 1200 && m.pxH < 1200)) {
+                        allNormCameraPhotos = false;
+                    }
+                    if (!res.firstDim) {
+                        res.firstDim = m;
+                        refW = m.widthMM;
+                        refH = m.heightMM;
+                    } else {
+                        var sameDirect = (Math.abs(m.widthMM - refW) <= 1.2 && Math.abs(m.heightMM - refH) <= 1.2);
+                        var sameRotated = autoRotAllowsSwap && (Math.abs(m.widthMM - refH) <= 1.2 && Math.abs(m.heightMM - refW) <= 1.2);
+                        if (!sameDirect && !sameRotated) {
+                            rawMismatches.push(cleanName + " (" + m.widthMM + "×" + m.heightMM + " mm)");
+                        }
+                    }
+                }
+
+                var pgCount = isPdfLikeFile(f) ? countPdfPagesInProbeRect(ensureProbeRect(), f) : 1;
+                if (pgCount > 1) res.multiPagePdfs++;
+
+                var itemW = (m && m.valid) ? m.widthMM : (res.firstDim ? res.firstDim.widthMM : 0);
+                var itemH = (m && m.valid) ? m.heightMM : (res.firstDim ? res.firstDim.heightMM : 0);
+
+                for (var p = 1; p <= pgCount; p++) {
+                    res.items.push({
+                        file: f,
+                        pageNum: p,
+                        isRaster: isRast,
+                        wMM: itemW,
+                        hMM: itemH,
+                        pxW: (m && m.pxW) ? m.pxW : 0,
+                        pxH: (m && m.pxH) ? m.pxH : 0,
+                        label: cleanName + (pgCount > 1 ? (" [p." + p + "]") : ""),
+                        shortNum: seqNum++
+                    });
+                }
+            }
+
+            // Camera/messenger photo batch (72/96 DPI high-res photos, 0 PDFs): varying megapixels is normal for photo printing!
+            res.isPhotoBatch = Boolean(res.pdfCount === 0 && res.rasterCount > 0 && res.firstDim && allNormCameraPhotos);
+            res.mismatchedFiles = res.isPhotoBatch ? [] : rawMismatches;
+            res.valid = (res.items.length > 0 && res.firstDim !== null);
+        } finally {
+            if (probeDoc) {
+                try { probeDoc.close(SaveOptions.NO); } catch (eC) {}
+            }
+        }
+        return res;
+    }
+
+    // ------------------------------------------------------------------------
+    // 5. IMPOSITION LAYOUT ENGINE (SEQUENTIAL / STEP & REPEAT / CUT & STACK)
+    //    + 4+0 SIMPLEX, 4+4 PAIRS (1-2, 3-4), 4+4 COMMON BACK
+    // ------------------------------------------------------------------------
+    function buildImpositionPlan(rawItems, opts) {
+        // opts: { totalLimit, copies, schemeIdx, sidesIdx, cols, rows }
+        var cols = Math.max(1, parseInt(opts.cols, 10) || 1);
+        var rows = Math.max(1, parseInt(opts.rows, 10) || 1);
+        var perSheet = cols * rows;
+        var copies = Math.max(1, parseInt(opts.copies, 10) || 1);
+        var schemeIdx = opts.schemeIdx || 0; // 0=Sequential, 1=Step&Repeat, 2=Cut&Stack
+        var sidesIdx = opts.sidesIdx || 0;   // 0=4+0, 1=4+4 Pairs, 2=4+4 Common Back
+
+        var usable = [];
+        if (rawItems && rawItems.length > 0) {
+            var limit = (opts.totalLimit && opts.totalLimit > 0) ? Math.min(opts.totalLimit, rawItems.length) : rawItems.length;
+            for (var i = 0; i < limit; i++) usable.push(rawItems[i]);
+        } else {
+            // Virtual preview placeholders when no file/folder is loaded yet
+            var virtualCount = Math.max(1, parseInt(opts.totalLimit, 10) || 8);
+            for (var v = 1; v <= virtualCount; v++) {
+                usable.push({ file: null, pageNum: v, isRaster: false, label: "Page " + v, shortNum: v });
+            }
+        }
+
+        // 1. Pair items into Front/Back logical records
+        var baseRecords = [];
+        var oddParityWarning = false;
+
+        if (sidesIdx === 0) {
+            // 4+0 Simplex
+            for (var s0 = 0; s0 < usable.length; s0++) {
+                baseRecords.push({ front: usable[s0], back: null, kindId: s0 });
+            }
+        } else if (sidesIdx === 1) {
+            // 4+4 Pairs (1-2, 3-4, ...)
+            if (usable.length % 2 !== 0) oddParityWarning = true;
+            for (var s1 = 0; s1 < usable.length; s1 += 2) {
+                baseRecords.push({
+                    front: usable[s1],
+                    back: (s1 + 1 < usable.length) ? usable[s1 + 1] : null,
+                    kindId: Math.floor(s1 / 2)
+                });
+            }
+        } else {
+            // 4+4 Common Back (last item = shared back; items 0..N-2 = fronts)
+            if (usable.length === 1) {
+                baseRecords.push({ front: usable[0], back: usable[0], kindId: 0 });
+            } else {
+                var commonBack = usable[usable.length - 1];
+                for (var s2 = 0; s2 < usable.length - 1; s2++) {
+                    baseRecords.push({ front: usable[s2], back: commonBack, kindId: s2 });
+                }
+            }
+        }
+
+        // 2. Expand by Copies multiplier
+        var records = [];
+        for (var rIdx = 0; rIdx < baseRecords.length; rIdx++) {
+            for (var cp = 0; cp < copies; cp++) {
+                records.push(baseRecords[rIdx]);
+            }
+        }
+
+        // 3. Map records onto physical sheets & flats according to schemeIdx
+        var isDuplex = (sidesIdx > 0);
+        var flats = [];
+        var numPhysSheets = 0;
+
+        if (records.length === 0) {
+            numPhysSheets = 0;
+        } else if (schemeIdx === 1) {
+            // Scheme 1: Step & Repeat Sets (every cell on sheet m gets records[m]!)
+            numPhysSheets = records.length;
+            for (var sh1 = 0; sh1 < numPhysSheets; sh1++) {
+                var rec1 = records[sh1];
+                var fGrid1 = [];
+                var bGrid1 = [];
+                for (var r1 = 0; r1 < rows; r1++) {
+                    var fRow1 = [];
+                    var bRow1 = [];
+                    for (var c1 = 0; c1 < cols; c1++) {
+                        fRow1.push(rec1.front ? { item: rec1.front, kindId: rec1.kindId } : null);
+                        bRow1.push(rec1.back ? { item: rec1.back, kindId: rec1.kindId } : null);
+                    }
+                    fGrid1.push(fRow1);
+                    bGrid1.push(bRow1);
+                }
+                flats.push({ sheetNum: sh1 + 1, isBack: false, grid: fGrid1 });
+                if (isDuplex) {
+                    flats.push({ sheetNum: sh1 + 1, isBack: true, grid: bGrid1 });
+                }
+            }
+        } else {
+            // Scheme 0 (Sequential N-Up) & Scheme 2 (Cut & Stack)
+            numPhysSheets = Math.max(1, Math.ceil(records.length / perSheet));
+            for (var sh = 0; sh < numPhysSheets; sh++) {
+                var fGrid = [];
+                var bGrid = [];
+                for (var rr = 0; rr < rows; rr++) {
+                    var fRow = [];
+                    var bRow = [];
+                    for (var cc = 0; cc < cols; cc++) {
+                        fRow.push(null);
+                        bRow.push(null);
+                    }
+                    fGrid.push(fRow);
+                    bGrid.push(bRow);
+                }
+
+                for (var r = 0; r < rows; r++) {
+                    for (var c = 0; c < cols; c++) {
+                        var slot = r * cols + c;
+                        var recIndex = (schemeIdx === 2) ?
+                            (slot * numPhysSheets + sh) : // Cut & Stack: down through pile!
+                            (sh * perSheet + slot);       // Sequential: left-to-right, top-to-bottom!
+
+                        if (recIndex < records.length) {
+                            var rec = records[recIndex];
+                            if (rec.front) {
+                                fGrid[r][c] = { item: rec.front, kindId: rec.kindId };
+                            }
+                            if (isDuplex && rec.back) {
+                                // Mirror columns horizontally on Back so front & back register after side-flip!
+                                var mirrorCol = cols - 1 - c;
+                                bGrid[r][mirrorCol] = { item: rec.back, kindId: rec.kindId };
+                            }
+                        }
+                    }
+                }
+
+                flats.push({ sheetNum: sh + 1, isBack: false, grid: fGrid });
+                if (isDuplex) {
+                    flats.push({ sheetNum: sh + 1, isBack: true, grid: bGrid });
+                }
+            }
+        }
+
+        return {
+            cols: cols,
+            rows: rows,
+            perSheet: perSheet,
+            isDuplex: isDuplex,
+            totalRecords: records.length,
+            physicalSheets: numPhysSheets,
+            flats: flats,
+            oddParityWarning: oddParityWarning
+        };
+    }
+
+    // ------------------------------------------------------------------------
+    // 6. CUSTOM SCRIPTUI VECTOR DRAWING HELPERS (PILLS, BADGES, PREVIEW)
+    // ------------------------------------------------------------------------
+    var PREVIEW_PALETTE = [
+        [0.85, 0.92, 1.00, 0.92],
+        [0.84, 0.96, 0.88, 0.92],
+        [1.00, 0.92, 0.81, 0.92],
+        [0.93, 0.87, 1.00, 0.92],
+        [1.00, 0.86, 0.89, 0.92],
+        [0.82, 0.95, 0.95, 0.92],
+        [0.98, 0.96, 0.81, 0.92],
+        [0.88, 0.96, 0.83, 0.92]
+    ];
+
+    function detectIsDarkUI() {
+        try {
+            if (typeof app !== "undefined" && app.properties && app.properties.kuiBrightnessLevel !== undefined) {
+                var kui = String(app.properties.kuiBrightnessLevel).toLowerCase();
+                if (kui.indexOf("light") !== -1) return false;
+                if (kui.indexOf("dark") !== -1) return true;
+            }
+        } catch (e1) {}
+        try {
+            if (typeof app !== "undefined" && app.generalPreferences && app.generalPreferences.uiBrightnessPreference !== undefined) {
+                var pref = app.generalPreferences.uiBrightnessPreference;
+                var pStr = String(pref).toLowerCase();
+                if (pStr.indexOf("light") !== -1) return false;
+                if (pStr.indexOf("dark") !== -1) return true;
+            }
+        } catch (e2) {}
+        return true;
+    }
+
+    function drawChamferedPillPath(g, x, y, w, h, r) {
+        var cr = Math.min(r, h / 2.0, w / 2.0);
+        var c2 = cr * 0.45;
+        g.newPath();
+        g.moveTo(x + cr, y);
+        g.lineTo(x + w - cr, y);
+        g.lineTo(x + w - c2, y + c2);
+        g.lineTo(x + w, y + cr);
+        g.lineTo(x + w, y + h - cr);
+        g.lineTo(x + w - c2, y + h - c2);
+        g.lineTo(x + w - cr, y + h);
+        g.lineTo(x + cr, y + h);
+        g.lineTo(x + c2, y + h - c2);
+        g.lineTo(x, y + h - cr);
+        g.lineTo(x, y + cr);
+        g.lineTo(x + c2, y + c2);
+        g.closePath();
+    }
+
+    function openURL(url) {
+        try {
+            var tf = new File(Folder.temp + "/pdf_impose_redirect.html");
+            tf.encoding = "UTF-8";
+            tf.open("w");
+            tf.write('<html><head><title>Redirecting...</title><script>window.location.replace("' + url + '");</script></head><body></body></html>');
+            tf.close();
+            tf.execute();
+        } catch (e) {}
+    }
+
+    function makeAnimatedBadgeLink(parent, baseLabel, themeKey, getUrlFn) {
+        var darkUI = detectIsDarkUI();
+        var palettes = {
+            "gh": {
+                fillRest: darkUI ? [0.16, 0.78, 0.48, 0.15] : [0.08, 0.62, 0.36, 0.13],
+                fillHover: darkUI ? [0.20, 0.86, 0.54, 0.29] : [0.08, 0.62, 0.36, 0.25],
+                borderRest: darkUI ? [0.22, 0.82, 0.52, 0.50] : [0.08, 0.58, 0.32, 0.52],
+                borderHover: [0.38, 0.96, 0.66, 0.98],
+                textRest: darkUI ? [0.52, 0.94, 0.70, 1.0] : [0.04, 0.46, 0.24, 1.0],
+                textHover: darkUI ? [0.80, 1.00, 0.88, 1.0] : [0.02, 0.34, 0.16, 1.0],
+                dot: [0.26, 0.88, 0.56, 1.0],
+                sheen: darkUI ? [0.62, 0.98, 0.78, 0.22] : [0.88, 1.00, 0.92, 0.45]
+            },
+            "ai": {
+                fillRest: darkUI ? [1.00, 0.58, 0.08, 0.16] : [1.00, 0.60, 0.10, 0.15],
+                fillHover: darkUI ? [1.00, 0.62, 0.12, 0.30] : [1.00, 0.60, 0.08, 0.28],
+                borderRest: darkUI ? [1.00, 0.62, 0.16, 0.52] : [0.88, 0.44, 0.02, 0.55],
+                borderHover: [1.00, 0.74, 0.24, 0.98],
+                textRest: darkUI ? [1.00, 0.76, 0.32, 1.0] : [0.76, 0.34, 0.00, 1.0],
+                textHover: darkUI ? [1.00, 0.90, 0.58, 1.0] : [0.58, 0.22, 0.00, 1.0],
+                dot: [1.00, 0.62, 0.12, 1.0],
+                sheen: darkUI ? [1.00, 0.88, 0.55, 0.22] : [1.00, 0.95, 0.80, 0.45]
+            },
+            "id": {
+                fillRest: darkUI ? [0.96, 0.22, 0.48, 0.16] : [0.92, 0.18, 0.44, 0.13],
+                fillHover: darkUI ? [0.98, 0.26, 0.52, 0.30] : [0.92, 0.18, 0.44, 0.25],
+                borderRest: darkUI ? [0.96, 0.30, 0.55, 0.52] : [0.82, 0.14, 0.38, 0.55],
+                borderHover: [1.00, 0.46, 0.68, 0.98],
+                textRest: darkUI ? [1.00, 0.54, 0.72, 1.0] : [0.74, 0.08, 0.32, 1.0],
+                textHover: darkUI ? [1.00, 0.76, 0.86, 1.0] : [0.56, 0.04, 0.24, 1.0],
+                dot: [0.98, 0.28, 0.54, 1.0],
+                sheen: darkUI ? [1.00, 0.68, 0.82, 0.22] : [1.00, 0.90, 0.95, 0.45]
+            },
+            "tools": {
+                fillRest: darkUI ? [0.14, 0.62, 0.98, 0.14] : [0.08, 0.50, 0.88, 0.12],
+                fillHover: darkUI ? [0.18, 0.68, 1.00, 0.28] : [0.08, 0.50, 0.88, 0.24],
+                borderRest: darkUI ? [0.22, 0.68, 1.00, 0.48] : [0.08, 0.48, 0.84, 0.50],
+                borderHover: [0.38, 0.82, 1.00, 0.98],
+                textRest: darkUI ? [0.46, 0.82, 1.00, 1.0] : [0.04, 0.38, 0.72, 1.0],
+                textHover: darkUI ? [0.76, 0.93, 1.00, 1.0] : [0.02, 0.26, 0.56, 1.0],
+                dot: [0.22, 0.74, 1.00, 1.0],
+                sheen: darkUI ? [0.65, 0.90, 1.00, 0.22] : [0.88, 0.97, 1.00, 0.45]
+            }
+        };
+        var pal = palettes[themeKey] || palettes["tools"];
+        var badgeW = Math.max(106, Math.round(baseLabel.length * 6.8 + 34));
+        var badgeH = 22;
+        var link = parent.add("statictext", undefined, baseLabel);
+        link.preferredSize = [badgeW, badgeH];
+        link.minimumSize = [badgeW, badgeH];
+        link.maximumSize = [badgeW, badgeH];
+
+        var st = { hover: false, pressed: false, shimmerX: 0.35, tick: 0 };
+        function invalidateBadge() {
+            st.tick = (st.tick + 1) % 2;
+            try { link.text = baseLabel + (st.tick === 1 ? " " : ""); } catch (e) {}
+        }
+
+        link.onDraw = function () {
+            try {
+                var g = this.graphics;
+                var w = (this.size && this.size[0] > 10) ? this.size[0] : badgeW;
+                var h = (this.size && this.size[1] > 8) ? this.size[1] : badgeH;
+                var py = st.pressed ? 1 : 0;
+
+                drawChamferedPillPath(g, 1, 1 + py, w - 2, h - 2, 5);
+                g.fillPath(g.newBrush(g.BrushType.SOLID_COLOR, st.hover ? pal.fillHover : pal.fillRest));
+
+                if (st.hover) {
+                    var shW = Math.max(24, w * 0.32);
+                    var shX = Math.max(3, Math.min(w - shW - 3, st.shimmerX * w - shW / 2));
+                    g.newPath();
+                    g.rectPath(shX, 2 + py, shW, h - 4);
+                    g.fillPath(g.newBrush(g.BrushType.SOLID_COLOR, pal.sheen));
+                }
+
+                drawChamferedPillPath(g, 1, 1 + py, w - 2, h - 2, 5);
+                g.strokePath(g.newPen(g.PenType.SOLID_COLOR, st.hover ? pal.borderHover : pal.borderRest, st.hover ? 1.5 : 1.0));
+
+                if (st.hover) {
+                    g.newPath();
+                    g.moveTo(10, h - 2.2 + py);
+                    g.lineTo(w - 10, h - 2.2 + py);
+                    g.strokePath(g.newPen(g.PenType.SOLID_COLOR, pal.borderHover, 1.6));
+                }
+
+                var dotR = st.hover ? 3.0 : 2.3;
+                g.newPath();
+                g.ellipsePath(10 - dotR, h / 2.0 + py - dotR, dotR * 2, dotR * 2);
+                g.fillPath(g.newBrush(g.BrushType.SOLID_COLOR, pal.dot));
+
+                var textPen = g.newPen(g.PenType.SOLID_COLOR, st.hover ? pal.textHover : pal.textRest, 1);
+                var tDim = g.measureString ? g.measureString(baseLabel, g.font) : { width: baseLabel.length * 6.5, height: 12 };
+                g.drawString(baseLabel, textPen, 18, Math.max(1, (h - tDim.height) / 2.0 - 0.5) + py, g.font);
+
+                var liftX = st.hover ? 1.6 : 0;
+                var liftY = st.hover ? -1.6 : 0;
+                var ax = w - 13 + liftX;
+                var ay = h / 2.0 + 2.5 + py + liftY;
+                var arrPen = g.newPen(g.PenType.SOLID_COLOR, st.hover ? pal.textHover : pal.textRest, 1.35);
+                g.newPath();
+                g.moveTo(ax - 3.5, ay + 1.5);
+                g.lineTo(ax + 2.5, ay - 4.5);
+                g.moveTo(ax - 1.5, ay - 4.5);
+                g.lineTo(ax + 2.5, ay - 4.5);
+                g.lineTo(ax + 2.5, ay - 0.5);
+                g.strokePath(arrPen);
+            } catch (eD) {}
+        };
+
+        link.addEventListener("mouseover", function (ev) {
+            st.hover = true;
+            st.shimmerX = (ev && ev.clientX !== undefined) ? Math.max(0, Math.min(1, ev.clientX / badgeW)) : 0.3;
+            invalidateBadge();
+        });
+        link.addEventListener("mousemove", function (ev) {
+            st.hover = true;
+            st.shimmerX = (ev && ev.clientX !== undefined) ? Math.max(0.05, Math.min(0.95, ev.clientX / badgeW)) : ((st.shimmerX + 0.14) % 1.0);
+            invalidateBadge();
+        });
+        link.addEventListener("mouseout", function () { st.hover = false; st.pressed = false; invalidateBadge(); });
+        link.addEventListener("mousedown", function () { st.pressed = true; invalidateBadge(); });
+        link.addEventListener("mouseup", function () { st.pressed = false; invalidateBadge(); });
+        link.addEventListener("click", function () {
+            var u = (typeof getUrlFn === "function") ? getUrlFn() : getUrlFn;
+            openURL(u);
+        });
+        return link;
+    }
+
+    function makeColoredStatusStrip(parent, widthPx, heightPx, defaultKind) {
+        var darkUI = detectIsDarkUI();
+        var ctrl = parent.add("statictext", undefined, "");
+        ctrl.preferredSize = [widthPx, heightPx];
+        ctrl.minimumSize = [widthPx, heightPx];
+        var state = { text: "", kind: defaultKind || "info", tick: 0 };
+
+        ctrl.setStatus = function (txt, kind) {
+            var nextT = String(txt || "");
+            var nextK = kind || "info";
+            if (state.text === nextT && state.kind === nextK) return;
+            state.text = nextT;
+            state.kind = nextK;
+            state.tick = (state.tick + 1) % 2;
+            try { ctrl.text = nextT + (state.tick === 1 ? " " : ""); } catch (eS) {}
+        };
+
+        ctrl.onDraw = function () {
+            try {
+                var g = this.graphics;
+                var w = (this.size && this.size[0] > 20) ? this.size[0] : widthPx;
+                var h = (this.size && this.size[1] > 8) ? this.size[1] : heightPx;
+                var bg = null, brd = null;
+                var fg = darkUI ? [0.80, 0.84, 0.88, 1] : [0.22, 0.25, 0.30, 1];
+
+                if (state.kind === "ok") {
+                    bg = darkUI ? [0.08, 0.55, 0.24, 0.16] : [0.10, 0.65, 0.28, 0.12];
+                    brd = darkUI ? [0.18, 0.76, 0.36, 0.42] : [0.12, 0.62, 0.26, 0.40];
+                    fg = darkUI ? [0.42, 0.94, 0.56, 1] : [0.06, 0.48, 0.18, 1];
+                } else if (state.kind === "warn") {
+                    bg = darkUI ? [0.88, 0.56, 0.08, 0.18] : [0.92, 0.58, 0.08, 0.13];
+                    brd = darkUI ? [0.98, 0.68, 0.18, 0.52] : [0.84, 0.50, 0.06, 0.48];
+                    fg = darkUI ? [1.00, 0.78, 0.34, 1] : [0.68, 0.36, 0.00, 1];
+                } else if (state.kind === "error") {
+                    bg = darkUI ? [0.88, 0.16, 0.16, 0.22] : [0.92, 0.16, 0.16, 0.14];
+                    brd = darkUI ? [0.98, 0.32, 0.32, 0.65] : [0.85, 0.15, 0.15, 0.55];
+                    fg = darkUI ? [1.00, 0.52, 0.52, 1] : [0.76, 0.08, 0.08, 1];
+                } else if (state.kind === "summary") {
+                    bg = darkUI ? [0.12, 0.48, 0.88, 0.16] : [0.10, 0.45, 0.85, 0.11];
+                    brd = darkUI ? [0.24, 0.64, 0.98, 0.42] : [0.12, 0.48, 0.86, 0.38];
+                    fg = darkUI ? [0.54, 0.84, 1.00, 1] : [0.05, 0.34, 0.68, 1];
+                }
+
+                if (bg) {
+                    drawChamferedPillPath(g, 0.5, 0.5, w - 1, h - 1, 4);
+                    g.fillPath(g.newBrush(g.BrushType.SOLID_COLOR, bg));
+                }
+                if (brd) {
+                    drawChamferedPillPath(g, 0.5, 0.5, w - 1, h - 1, 4);
+                    g.strokePath(g.newPen(g.PenType.SOLID_COLOR, brd, 1.0));
+                }
+                if (state.text) {
+                    var pen = g.newPen(g.PenType.SOLID_COLOR, fg, 1);
+                    var dim = g.measureString ? g.measureString(state.text, g.font) : { width: state.text.length * 6.5, height: 12 };
+                    g.drawString(state.text, pen, 8, Math.max(0, (h - dim.height) / 2.0 - 0.5), g.font);
+                }
+            } catch (eDS) {}
+        };
+        return ctrl;
+    }
+
+    // Vector Bezier Digit Renderer for Crisp Live Preview Numbers at Any Scale
+    function bezierTo(g, X, Y, x0, y0, cx1, cy1, cx2, cy2, x3, y3) {
+        var steps = 7;
+        for (var i = 1; i <= steps; i++) {
+            var t = i / steps, u = 1 - t;
+            var px = u * u * u * x0 + 3 * u * u * t * cx1 + 3 * u * t * t * cx2 + t * t * t * x3;
+            var py = u * u * u * y0 + 3 * u * u * t * cy1 + 3 * u * t * t * cy2 + t * t * t * y3;
+            g.lineTo(X(px), Y(py));
+        }
+    }
+
+    function drawVectorDigit(g, digit, x, y, scale, digitW, pen) {
+        var sx = digitW / 100.0, sy = scale;
+        function X(v) { return x + v * sx; }
+        function Y(v) { return y + v * sy; }
+        g.newPath();
+        switch (digit) {
+            case "0":
+                g.moveTo(X(50), Y(5));
+                bezierTo(g, X, Y, 50, 5, 20, 5, 5, 30, 5, 80);
+                bezierTo(g, X, Y, 5, 80, 5, 130, 20, 155, 50, 155);
+                bezierTo(g, X, Y, 50, 155, 80, 155, 95, 130, 95, 80);
+                bezierTo(g, X, Y, 95, 80, 95, 30, 80, 5, 50, 5);
+                break;
+            case "1":
+                g.moveTo(X(25), Y(35)); g.lineTo(X(50), Y(5)); g.lineTo(X(50), Y(155));
+                g.moveTo(X(25), Y(155)); g.lineTo(X(75), Y(155));
+                break;
+            case "2":
+                g.moveTo(X(10), Y(35));
+                bezierTo(g, X, Y, 10, 35, 15, 15, 30, 5, 50, 5);
+                bezierTo(g, X, Y, 50, 5, 80, 5, 95, 25, 95, 50);
+                bezierTo(g, X, Y, 95, 50, 95, 75, 80, 90, 60, 110);
+                g.lineTo(X(10), Y(155)); g.lineTo(X(95), Y(155));
+                break;
+            case "3":
+                g.moveTo(X(10), Y(15));
+                bezierTo(g, X, Y, 10, 15, 25, 5, 45, 5, 60, 5);
+                bezierTo(g, X, Y, 60, 5, 90, 5, 95, 25, 95, 45);
+                bezierTo(g, X, Y, 95, 45, 95, 65, 80, 78, 60, 80);
+                bezierTo(g, X, Y, 60, 80, 80, 82, 95, 95, 95, 120);
+                bezierTo(g, X, Y, 95, 120, 95, 145, 80, 155, 50, 155);
+                bezierTo(g, X, Y, 50, 155, 30, 155, 15, 150, 5, 140);
+                break;
+            case "4":
+                g.moveTo(X(70), Y(5)); g.lineTo(X(10), Y(100)); g.lineTo(X(95), Y(100));
+                g.moveTo(X(70), Y(5)); g.lineTo(X(70), Y(155));
+                break;
+            case "5":
+                g.moveTo(X(90), Y(5)); g.lineTo(X(20), Y(5)); g.lineTo(X(10), Y(75));
+                bezierTo(g, X, Y, 10, 75, 25, 65, 40, 60, 55, 60);
+                bezierTo(g, X, Y, 55, 60, 85, 60, 95, 80, 95, 110);
+                bezierTo(g, X, Y, 95, 110, 95, 140, 75, 155, 50, 155);
+                bezierTo(g, X, Y, 50, 155, 30, 155, 15, 150, 5, 140);
+                break;
+            case "6":
+                g.moveTo(X(80), Y(10));
+                bezierTo(g, X, Y, 80, 10, 60, 5, 35, 15, 20, 40);
+                bezierTo(g, X, Y, 20, 40, 5, 65, 5, 105, 20, 130);
+                bezierTo(g, X, Y, 20, 130, 35, 155, 65, 160, 85, 145);
+                bezierTo(g, X, Y, 85, 145, 100, 130, 100, 100, 85, 85);
+                bezierTo(g, X, Y, 85, 85, 70, 70, 45, 70, 25, 85);
+                break;
+            case "7":
+                g.moveTo(X(5), Y(5)); g.lineTo(X(95), Y(5)); g.lineTo(X(40), Y(155));
+                break;
+            case "8":
+                g.moveTo(X(50), Y(5));
+                bezierTo(g, X, Y, 50, 5, 20, 5, 8, 20, 8, 42);
+                bezierTo(g, X, Y, 8, 42, 8, 62, 22, 75, 50, 80);
+                bezierTo(g, X, Y, 50, 80, 78, 75, 92, 62, 92, 42);
+                bezierTo(g, X, Y, 92, 42, 92, 20, 80, 5, 50, 5);
+                g.moveTo(X(50), Y(80));
+                bezierTo(g, X, Y, 50, 80, 20, 85, 8, 100, 8, 122);
+                bezierTo(g, X, Y, 8, 122, 8, 145, 22, 155, 50, 155);
+                bezierTo(g, X, Y, 50, 155, 78, 155, 92, 145, 92, 122);
+                bezierTo(g, X, Y, 92, 122, 92, 100, 80, 85, 50, 80);
+                break;
+            case "9":
+                g.moveTo(X(20), Y(150));
+                bezierTo(g, X, Y, 20, 150, 40, 155, 65, 145, 80, 120);
+                bezierTo(g, X, Y, 80, 120, 95, 95, 95, 55, 80, 30);
+                bezierTo(g, X, Y, 80, 30, 65, 5, 35, 0, 15, 15);
+                bezierTo(g, X, Y, 15, 15, 0, 30, 0, 60, 15, 75);
+                bezierTo(g, X, Y, 15, 75, 30, 90, 55, 90, 75, 75);
+                break;
+            default:
+                g.moveTo(X(18), Y(80)); g.lineTo(X(82), Y(80));
+                break;
+        }
+        g.strokePath(pen);
+    }
+
+    function drawBoxVectorNumber(g, strVal, boxX, boxY, boxW, boxH, colorRgba) {
+        var str = String(strVal);
+        if (boxW < 5 || boxH < 5) return;
+        var dWR = 0.62, gapR = 0.14;
+        var totalR = str.length * dWR + Math.max(0, str.length - 1) * gapR;
+        var numH = Math.min(boxH * 0.72, (boxW * 0.84) / Math.max(0.5, totalR));
+        numH = Math.max(5.0, Math.min(64.0, numH));
+        var dW = numH * dWR, gap = numH * gapR;
+        var totW = str.length * dW + Math.max(0, str.length - 1) * gap;
+        var sx = boxX + (boxW - totW) / 2.0;
+        var sy = boxY + (boxH - numH) / 2.0;
+        var pen = g.newPen(g.PenType.SOLID_COLOR, colorRgba || [0.08, 0.09, 0.12, 0.94], Math.max(1.0, Math.min(4.2, numH * 0.095)));
+        for (var i = 0; i < str.length; i++) {
+            drawVectorDigit(g, str.charAt(i), sx, sy, numH / 160.0, dW, pen);
+            sx += dW + gap;
+        }
+    }
+
+    function drawVectorLetterA(g, boxX, boxY, boxW, boxH, angleOrFlip, colorRgba) {
+        var sz = Math.min(boxW, boxH);
+        if (sz < 6) return;
+        var cx = boxX + boxW / 2.0;
+        var cy = boxY + boxH / 2.0;
+        var deg = 0;
+        if (typeof angleOrFlip === "boolean") {
+            deg = angleOrFlip ? 180 : 0;
+        } else if (typeof angleOrFlip === "number") {
+            deg = angleOrFlip;
+        }
+        var rad = (deg * Math.PI) / 180.0;
+        var cosA = Math.cos(rad);
+        var sinA = Math.sin(rad);
+        function P(nx, ny) {
+            return [
+                cx + (nx * cosA - ny * sinA) * sz,
+                cy + (nx * sinA + ny * cosA) * sz
+            ];
+        }
+        var pen = g.newPen(g.PenType.SOLID_COLOR, colorRgba || [0.26, 0.34, 0.48, 0.88], Math.max(1.0, Math.min(3.5, sz * 0.09)));
+        var p1 = P(-0.34, 0.38), p2 = P(0, -0.40), p3 = P(0.34, 0.38);
+        var b1 = P(-0.19, 0.11), b2 = P(0.19, 0.11);
+        g.newPath();
+        g.moveTo(p1[0], p1[1]);
+        g.lineTo(p2[0], p2[1]);
+        g.lineTo(p3[0], p3[1]);
+        g.strokePath(pen);
+        g.newPath();
+        g.moveTo(b1[0], b1[1]);
+        g.lineTo(b2[0], b2[1]);
+        g.strokePath(pen);
+    }
+
+    function drawVectorAutoRotateBadge(g, cellX, cellY, cellW, cellH, isCW) {
+        var r = Math.max(2.6, Math.min(5.5, Math.min(cellW, cellH) * 0.11));
+        if (cellW < 18 || cellH < 18) return;
+        var cx = cellX + cellW - r - 3.5;
+        var cy = cellY + r + 3.5;
+        var pen = g.newPen(g.PenType.SOLID_COLOR, [0.06, 0.48, 0.44, 0.92], 1.25);
+        g.newPath();
+        if (isCW) {
+            g.moveTo(cx - r * 0.85, cy + r * 0.3);
+            g.lineTo(cx - r * 0.55, cy - r * 0.7);
+            g.lineTo(cx + r * 0.55, cy - r * 0.7);
+            g.lineTo(cx + r * 0.85, cy + r * 0.25);
+            g.moveTo(cx + r * 0.35, cy - r * 0.1);
+            g.lineTo(cx + r * 0.85, cy + r * 0.32);
+            g.lineTo(cx + r * 1.15, cy - r * 0.18);
+        } else {
+            g.moveTo(cx + r * 0.85, cy + r * 0.3);
+            g.lineTo(cx + r * 0.55, cy - r * 0.7);
+            g.lineTo(cx - r * 0.55, cy - r * 0.7);
+            g.lineTo(cx - r * 0.85, cy + r * 0.25);
+            g.moveTo(cx - r * 0.35, cy - r * 0.1);
+            g.lineTo(cx - r * 0.85, cy + r * 0.32);
+            g.lineTo(cx - r * 1.15, cy - r * 0.18);
+        }
+        g.strokePath(pen);
+    }
+
+    // ------------------------------------------------------------------------
+    // 7. INDESIGN DOCUMENT IMPOSITION EXECUTION ENGINE
+    // ------------------------------------------------------------------------
+    function applyNoStrokeNoFill(frame, doc) {
+        if (!frame) return;
+        try { frame.strokeWeight = 0; } catch (e) {}
+        try {
+            var noneSw = doc.swatches.item("None");
+            if (noneSw && noneSw.isValid) {
+                frame.strokeColor = noneSw;
+                frame.fillColor = noneSw;
+            }
+        } catch (e2) {}
+    }
+
+    function rotate180Center(obj) {
+        try {
+            var mat = app.transformationMatrices.add({ counterclockwiseRotationAngle: 180 });
+            obj.transform(CoordinateSpaces.PASTEBOARD_COORDINATES, AnchorPoint.CENTER_ANCHOR, mat);
+        } catch (e) {
+            try { obj.rotationAngle = 180; } catch (e2) {}
+        }
+    }
+
+    function rotateItemsAroundSheetCenter(targetPage, itemsList, sheetW, sheetH, layerObj) {
+        if (!itemsList || itemsList.length === 0) return;
+        var valid = [];
+        var seen = {};
+        for (var i = 0; i < itemsList.length; i++) {
+            var it = itemsList[i];
+            if (it && it.isValid && !seen[it.id]) {
+                seen[it.id] = true;
+                valid.push(it);
+            }
+        }
+        if (valid.length === 0) return;
+
+        var symRect = null;
+        try {
+            var M = Math.max(sheetW, sheetH) + 120;
+            var cx = sheetW / 2.0;
+            var cy = sheetH / 2.0;
+            symRect = layerObj ? targetPage.rectangles.add(layerObj) : targetPage.rectangles.add();
+            symRect.geometricBounds = [cy - M, cx - M, cy + M, cx + M];
+            applyNoStrokeNoFill(symRect, targetPage.parent.parent);
+            valid.push(symRect);
+
+            var grp = targetPage.groups.add(valid);
+            rotate180Center(grp);
+            grp.ungroup();
+        } catch (eRot) {
+        } finally {
+            try { if (symRect && symRect.isValid) symRect.remove(); } catch (eRem) {}
+        }
+    }
+
+    function placeGraphicCardOnPage(page, layer, doc, itemObj, x, y, w, h, p) {
+        var useInset = (p.fitIdx === 2) && (p.inset > 0) && (w > p.inset * 2) && (h > p.inset * 2);
+        var initBounds = useInset ?
+            [y + p.inset, x + p.inset, y + h - p.inset, x + w - p.inset] :
+            [y, x, y + h, x + w];
+
+        var rect = page.rectangles.add(layer);
+        rect.geometricBounds = initBounds;
+        try { rect.frameFittingOptions.autoFit = false; } catch (eAF) {}
+        applyNoStrokeNoFill(rect, doc);
+
+        var placed = safePlaceGraphic(rect, itemObj.file, itemObj.pageNum);
+        if (!placed && rect.allGraphics && rect.allGraphics.length > 0) {
+            placed = rect.allGraphics[0];
+        }
+        if (!placed && rect.pdfs && rect.pdfs.length > 0) {
+            placed = rect.pdfs[0];
+        }
+
+        if (placed && p.autoRotate !== "off") {
+            var b = placed.geometricBounds;
+            var itemW = Math.abs(b[3] - b[1]);
+            var itemH = Math.abs(b[2] - b[0]);
+            if (Math.abs(w - h) > 0.5 && Math.abs(itemW - itemH) > 0.5 && (w > h) !== (itemW > itemH)) {
+                // Relative matrix transform around CENTER_ANCHOR preserves camera EXIF orientation cleanly!
+                var deltaDeg = (p.autoRotate === "cw") ? -90 : 90;
+                try {
+                    var rotMat = app.transformationMatrices.add({ counterclockwiseRotationAngle: deltaDeg });
+                    placed.transform(CoordinateSpaces.PASTEBOARD_COORDINATES, AnchorPoint.CENTER_ANCHOR, rotMat);
+                } catch (eRot90) {
+                    try { placed.rotationAngle = (placed.rotationAngle || 0) + deltaDeg; } catch (eR2) {}
+                }
+            }
+        }
+
+        if (useInset) {
+            try { rect.fit(FitOptions.PROPORTIONALLY); } catch (e1) {}
+            try { rect.fit(FitOptions.CENTER_CONTENT); } catch (e2) {}
+            rect.geometricBounds = [y, x, y + h, x + w];
+        } else if (p.fitIdx === 0) {
+            // Fill Proportionally (ideal for raster images & full-bleed cards)
+            try { rect.fit(FitOptions.FILL_PROPORTIONALLY); } catch (e3) {
+                try { rect.fit(FitOptions.PROPORTIONALLY); } catch (e3b) {}
+            }
+            try { rect.fit(FitOptions.CENTER_CONTENT); } catch (e4) {}
+        } else if (p.fitIdx === 1) {
+            // Fit Entirely Proportionally
+            try { rect.fit(FitOptions.PROPORTIONALLY); } catch (e5) {}
+            try { rect.fit(FitOptions.CENTER_CONTENT); } catch (e6) {}
+        } else {
+            // 100% Original Scale, Centered
+            try { rect.fit(FitOptions.CENTER_CONTENT); } catch (e7) {}
+        }
+
+        return rect;
+    }
+
+    function drawMarksAndSlugOnFlat(page, marksLayer, regColor, xStart, yStart, p, cols, rows, flatIdx, totalFlats, isBack) {
+        var created = [];
+        var w = p.cardW, h = p.cardH;
+        var gapX = p.gapX, gapY = p.gapY;
+        var bleed = p.bleed, offset = p.offset, len = p.markLen;
+        var strokePt = (p.markWeight > 0) ? (p.markWeight + "pt") : "0.25pt";
+        var gridW = cols * w + (cols - 1) * gapX;
+        var gridH = rows * h + (rows - 1) * gapY;
+        var xEnd = xStart + gridW;
+        var yEnd = yStart + gridH;
+
+        function addLine(x1, y1, x2, y2) {
+            if (Math.abs(x2 - x1) < 0.0005 && Math.abs(y2 - y1) < 0.0005) return;
+            var l = page.graphicLines.add(marksLayer);
+            l.paths[0].pathPoints[0].anchor = [x1, y1];
+            l.paths[0].pathPoints[1].anchor = [x2, y2];
+            l.strokeWeight = strokePt;
+            if (regColor) l.strokeColor = regColor;
+            created.push(l);
+        }
+
+        if (p.drawMarks && len > 0) {
+            // 1. External Vertical Marks (Top & Bottom)
+            for (var c = 0; c < cols; c++) {
+                var cellLeft = xStart + c * (w + gapX);
+                var trimLeft = cellLeft + bleed;
+                var trimRight = cellLeft + w - bleed;
+
+                addLine(trimLeft, yStart - offset, trimLeft, yStart - offset - len);
+                addLine(trimLeft, yEnd + offset, trimLeft, yEnd + offset + len);
+
+                if (Math.abs(trimRight - trimLeft) > 0.01) {
+                    addLine(trimRight, yStart - offset, trimRight, yStart - offset - len);
+                    addLine(trimRight, yEnd + offset, trimRight, yEnd + offset + len);
+                }
+            }
+
+            // 2. External Horizontal Marks (Left & Right)
+            for (var r = 0; r < rows; r++) {
+                var cellTop = yStart + r * (h + gapY);
+                var trimTop = cellTop + bleed;
+                var trimBottom = cellTop + h - bleed;
+
+                addLine(xStart - offset, trimTop, xStart - offset - len, trimTop);
+                addLine(xEnd + offset, trimTop, xEnd + offset + len, trimTop);
+
+                if (Math.abs(trimBottom - trimTop) > 0.01) {
+                    addLine(xStart - offset, trimBottom, xStart - offset - len, trimBottom);
+                    addLine(xEnd + offset, trimBottom, xEnd + offset + len, trimBottom);
+                }
+            }
+
+            // 3. Internal Horizontal Ticks inside Column Gaps
+            if (gapX > 0 && cols > 1) {
+                var availGapX = (gapX - offset * 2) / 2.0;
+                var gapLenX = Math.min(len, Math.max(0, availGapX));
+                if (gapLenX > 0.08) {
+                    for (var cg = 0; cg < cols - 1; cg++) {
+                        var gLeft = xStart + cg * (w + gapX) + w;
+                        var gRight = gLeft + gapX;
+                        for (var rg = 0; rg < rows; rg++) {
+                            var cT = yStart + rg * (h + gapY);
+                            var tT = cT + bleed;
+                            var tB = cT + h - bleed;
+                            addLine(gLeft + offset, tT, gLeft + offset + gapLenX, tT);
+                            addLine(gRight - offset, tT, gRight - offset - gapLenX, tT);
+                            if (Math.abs(tB - tT) > 0.01) {
+                                addLine(gLeft + offset, tB, gLeft + offset + gapLenX, tB);
+                                addLine(gRight - offset, tB, gRight - offset - gapLenX, tB);
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 4. Internal Vertical Ticks inside Row Gaps
+            if (gapY > 0 && rows > 1) {
+                var availGapY = (gapY - offset * 2) / 2.0;
+                var gapLenY = Math.min(len, Math.max(0, availGapY));
+                if (gapLenY > 0.08) {
+                    for (var rg2 = 0; rg2 < rows - 1; rg2++) {
+                        var gTop = yStart + rg2 * (h + gapY) + h;
+                        var gBot = gTop + gapY;
+                        for (var cg2 = 0; cg2 < cols; cg2++) {
+                            var cL = xStart + cg2 * (w + gapX);
+                            var tL = cL + bleed;
+                            var tR = cL + w - bleed;
+                            addLine(tL, gTop + offset, tL, gTop + offset + gapLenY);
+                            addLine(tL, gBot - offset, tL, gBot - offset - gapLenY);
+                            if (Math.abs(tR - tL) > 0.01) {
+                                addLine(tR, gTop + offset, tR, gTop + offset + gapLenY);
+                                addLine(tR, gBot - offset, tR, gBot - offset - gapLenY);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (p.drawSlug) {
+            try {
+                var uFactor = p.useInches ? (1.0 / 25.4) : 1.0;
+                var slugH = 3.2 * uFactor;
+                var slugW = Math.min(gridW, 180 * uFactor);
+                var slugTop = yStart - (p.drawMarks ? (offset + len) : 0) - slugH - (0.5 * uFactor);
+                if (slugTop < 0.5 * uFactor) slugTop = 0.5 * uFactor;
+                var slugLeft = xStart + bleed;
+
+                var schemeNames = ["Sequential", "Step&Repeat", "Cut&Stack"];
+                var sideTag = isBack ? "Back" : "Front";
+                var now = new Date();
+                var pad2 = function (n) { return (n < 10 ? "0" : "") + n; };
+                var dtStr = now.getFullYear() + "-" + pad2(now.getMonth() + 1) + "-" + pad2(now.getDate()) + " " + pad2(now.getHours()) + ":" + pad2(now.getMinutes());
+                var slugStr = (p.sourceLabel || "Imposition") + "  |  Flat " + (flatIdx + 1) + "/" + totalFlats + " (" + sideTag + ")  |  " +
+                    cols + "x" + rows + " (" + (schemeNames[p.schemeIdx] || "N-Up") + ")  |  " + dtStr;
+
+                var tf = page.textFrames.add(marksLayer);
+                tf.geometricBounds = [slugTop, slugLeft, slugTop + slugH, slugLeft + Math.max(30 * uFactor, slugW)];
+                tf.contents = slugStr;
+                var para = tf.parentStory.paragraphs.item(0);
+                para.pointSize = 6.5;
+                if (regColor) {
+                    try { para.fillColor = regColor; } catch (eRC) {}
+                }
+                try { para.appliedFont = app.fonts.item("Arial"); } catch (eF) {}
+                created.push(tf);
+            } catch (eSlug) {}
+        }
+
+        return created;
+    }
+
+    function executeFastImposition(plan, p) {
+        var cols = plan.cols;
+        var rows = plan.rows;
+        var gridW = cols * p.cardW + (cols - 1) * p.gapX;
+        var gridH = rows * p.cardH + (rows - 1) * p.gapY;
+
+        var isAutoX = (String(p.marginX).toLowerCase() === "auto" || String(p.marginX).toLowerCase() === "авто" || String(p.marginX) === "");
+        var isAutoY = (String(p.marginY).toLowerCase() === "auto" || String(p.marginY).toLowerCase() === "авто" || String(p.marginY) === "");
+        var finalOX = isAutoX ? ((p.sheetW - gridW) / 2.0) : parseNum(p.marginX, 0);
+        var finalOY = isAutoY ? ((p.sheetH - gridH) / 2.0) : parseNum(p.marginY, 0);
+
+        var targetUnits = p.useInches ? MeasurementUnits.INCHES : MeasurementUnits.MILLIMETERS;
+        var doc = app.documents.add(true);
+        doc.viewPreferences.horizontalMeasurementUnits = targetUnits;
+        doc.viewPreferences.verticalMeasurementUnits = targetUnits;
+        doc.viewPreferences.rulerOrigin = RulerOrigin.PAGE_ORIGIN;
+        try { doc.zeroPoint = [0, 0]; } catch (eZ) {}
+        try {
+            var safePB = Math.max(p.useInches ? 14 : 350, Math.max(p.sheetW, p.sheetH) * 1.25);
+            doc.pasteboardPreferences.pasteboardMargins = [safePB, safePB];
+        } catch (ePB) {}
+
+        var totalFlats = plan.flats.length;
+        doc.documentPreferences.facingPages = false;
+        doc.documentPreferences.pageWidth = p.sheetW;
+        doc.documentPreferences.pageHeight = p.sheetH;
+        doc.documentPreferences.pagesPerDocument = Math.max(1, totalFlats);
+
+        var artworkLayer = doc.layers.item(0);
+        try { artworkLayer.name = "Artwork"; } catch (eL1) {}
+        var marksLayer = null;
+        try {
+            marksLayer = doc.layers.add({ name: "CropMarks" });
+            marksLayer.move(LocationOptions.AT_BEGINNING);
+        } catch (eL2) {
+            marksLayer = artworkLayer;
+        }
+
+        var regColor = null;
+        try { regColor = doc.colors.itemByName("Registration"); } catch (eR1) {}
+        if (!regColor || !regColor.isValid) {
+            try { regColor = doc.colors.item("Registration"); } catch (eR2) {}
+        }
+
+        app.scriptPreferences.enableRedraw = false;
+        try {
+            for (var f = 0; f < totalFlats; f++) {
+                var flat = plan.flats[f];
+                var page = doc.pages.item(f);
+                page.marginPreferences.top = 0;
+                page.marginPreferences.bottom = 0;
+                page.marginPreferences.left = 0;
+                page.marginPreferences.right = 0;
+
+                var artworkItems = [];
+                var placedTemplates = {}; // Fast frame.duplicate() cache per flat!
+
+                for (var r = 0; r < rows; r++) {
+                    for (var c = 0; c < cols; c++) {
+                        var cell = flat.grid[r][c];
+                        if (!cell || !cell.item || !cell.item.file) continue;
+
+                        var cellX = finalOX + c * (p.cardW + p.gapX);
+                        var cellY = finalOY + r * (p.cardH + p.gapY);
+                        var tplKey = cell.item.file.fsName + "::" + cell.item.pageNum;
+
+                        if (placedTemplates[tplKey] && placedTemplates[tplKey].rect && placedTemplates[tplKey].rect.isValid) {
+                            try {
+                                var tpl = placedTemplates[tplKey];
+                                var dup = tpl.rect.duplicate(undefined, [cellX - tpl.x, cellY - tpl.y]);
+                                artworkItems.push(dup);
+                                continue;
+                            } catch (eDup) {}
+                        }
+
+                        var placedRect = placeGraphicCardOnPage(page, artworkLayer, doc, cell.item, cellX, cellY, p.cardW, p.cardH, p);
+                        artworkItems.push(placedRect);
+                        if (!placedTemplates[tplKey]) {
+                            placedTemplates[tplKey] = { rect: placedRect, x: cellX, y: cellY };
+                        }
+                    }
+                }
+
+                var markItems = drawMarksAndSlugOnFlat(page, marksLayer, regColor, finalOX, finalOY, p, cols, rows, f, totalFlats, flat.isBack);
+
+                if (flat.isBack && p.rotBack180) {
+                    rotateItemsAroundSheetCenter(page, artworkItems, p.sheetW, p.sheetH, artworkLayer);
+                    rotateItemsAroundSheetCenter(page, markItems, p.sheetW, p.sheetH, marksLayer);
+                }
+            }
+        } finally {
+            app.scriptPreferences.enableRedraw = true;
+        }
+
+        try {
+            if (doc.layoutWindows && doc.layoutWindows.length > 0) {
+                doc.layoutWindows[0].zoom(ZoomOptions.FIT_PAGE);
+            }
+        } catch (eZm) {}
+
+        return doc;
+    }
+
+    // Export core functions on $.global for automated Node/ExtendScript test verification
+    try {
+        $.global.__PDFImpositionV8 = {
+            buildImpositionPlan: buildImpositionPlan,
+            executeFastImposition: executeFastImposition,
+            inspectFolderSource: inspectFolderSource,
+            inspectSinglePdfSource: inspectSinglePdfSource,
+            fastMeasureJpegOrPng: fastMeasureJpegOrPng,
+            willItemAutoRotate: willItemAutoRotate,
+            LOC: LOC,
+            LANG_LIST: LANG_LIST
+        };
+    } catch (eExp) {}
+
+    // ------------------------------------------------------------------------
+    // 8. BUILD UNIFIED DIALOGUE INTERFACE (SCRIPTUI)
+    // ------------------------------------------------------------------------
+    var appState = loadAppState();
+    var currentLang = (appState.lang && LOC[appState.lang]) ? appState.lang : detectSystemLang();
+    var L = LOC[currentLang];
+    var ls = appState.lastSettings || {};
+
+    var currentUnit = (ls.unit === "in") ? "in" : "mm";
+    var sourceMode = (ls.sourceMode === "folder") ? "folder" : "pdf";
+    // Do NOT auto-load or scan previous PDF/folder on startup (instant launch; scan only after user selects source)
+    var lastRememberedPdfPath = ls.pdfPath || "";
+    var lastRememberedFolderPath = ls.folderPath || "";
+    var currentPdfFile = null;
+    var currentFolder = null;
+
+    var sourceState = {
+        items: [],
+        firstDim: null,
+        pdfCount: 0,
+        rasterCount: 0,
+        multiPagePdfs: 0,
+        isPhotoBatch: false,
+        mismatchedFiles: [],
+        brokenFiles: [],
+        deepChecked: false
+    };
+
+    var previewFlatIdx = 0;
+    var currentPlan = null;
+    var QUICK_SLOT_COUNT = 4;
+
+    var win = new Window("dialog", L.title);
+    win.orientation = "row";
+    win.alignChildren = ["fill", "top"];
+    win.spacing = 14;
+    win.margins = 12;
+
+    // ========================================================================
+    // LEFT COLUMN: LIVE VECTOR PREVIEW (405 px)
+    // ========================================================================
+    var previewCol = win.add("group");
+    previewCol.orientation = "column";
+    previewCol.alignChildren = ["fill", "top"];
+    previewCol.spacing = 5;
+    previewCol.preferredSize.width = 405;
+    previewCol.minimumSize.width = 405;
+
+    var grpPrevInfo = previewCol.add("group");
+    grpPrevInfo.orientation = "column";
+    grpPrevInfo.alignChildren = ["left", "top"];
+    grpPrevInfo.spacing = 2;
+
+    var lblPrevSheet = grpPrevInfo.add("statictext", undefined, "");
+    lblPrevSheet.preferredSize.width = 405;
+    var lblPrevCell = grpPrevInfo.add("statictext", undefined, "");
+    lblPrevCell.preferredSize.width = 405;
+    var lblPrevGrid = grpPrevInfo.add("statictext", undefined, "");
+    lblPrevGrid.preferredSize.width = 405;
+
+    var canvasW = 405;
+    var canvasH = 465;
+    var previewCanvas = previewCol.add("group");
+    previewCanvas.preferredSize = [canvasW, canvasH];
+    previewCanvas.minimumSize = [canvasW, canvasH];
+    previewCanvas.maximumSize = [canvasW, canvasH];
+    previewCanvas.size = [canvasW, canvasH];
+    previewCanvas.alignment = ["center", "top"];
+
+    var grpPrevNav = previewCol.add("group");
+    grpPrevNav.orientation = "row";
+    grpPrevNav.alignChildren = ["center", "center"];
+    grpPrevNav.alignment = ["center", "top"];
+    grpPrevNav.spacing = 8;
+
+    var btnFirstFlat = grpPrevNav.add("button", undefined, "«"); btnFirstFlat.preferredSize = [28, 24];
+    var btnPrevFlat  = grpPrevNav.add("button", undefined, "◀"); btnPrevFlat.preferredSize = [28, 24];
+    var lblFlatNav   = grpPrevNav.add("statictext", undefined, "");
+    lblFlatNav.preferredSize.width = 246;
+    lblFlatNav.justify = "center";
+    var btnNextFlat  = grpPrevNav.add("button", undefined, "▶"); btnNextFlat.preferredSize = [28, 24];
+    var btnLastFlat  = grpPrevNav.add("button", undefined, "»"); btnLastFlat.preferredSize = [28, 24];
+
+    var grpPrevBottom = previewCol.add("group");
+    grpPrevBottom.orientation = "row";
+    grpPrevBottom.alignChildren = ["center", "center"];
+    grpPrevBottom.alignment = ["fill", "top"];
+    grpPrevBottom.spacing = 8;
+
+    var lblTheme = grpPrevBottom.add("statictext", undefined, L.lbl_theme);
+    var ddlTheme = grpPrevBottom.add("dropdownlist", undefined, L.themes);
+    ddlTheme.preferredSize = [108, 23];
+    ddlTheme.selection = (ls.themeIdx === 1) ? 1 : 0;
+
+    var grpPrevSpacer = grpPrevBottom.add("group");
+    grpPrevSpacer.alignment = ["fill", "center"];
+
+    var btnFlipSheetPrev = grpPrevBottom.add("button", undefined, L.btn_flip_sheet);
+    btnFlipSheetPrev.preferredSize = [116, 23];
+
+    // ========================================================================
+    // RIGHT COLUMN: STREAMLINED CONTROLS (675 px)
+    // ========================================================================
+    var rightCol = win.add("group");
+    rightCol.orientation = "column";
+    rightCol.alignChildren = ["fill", "top"];
+    rightCol.spacing = 6;
+    rightCol.preferredSize.width = 675;
+    rightCol.minimumSize.width = 670;
+
+    // 0. Top Header Bar (Units + Language)
+    var grpHeader = rightCol.add("group");
+    grpHeader.orientation = "row";
+    grpHeader.alignChildren = ["left", "center"];
+    grpHeader.spacing = 8;
+
+    var lblUnits = grpHeader.add("statictext", undefined, L.lbl_units);
+    var rdoMM = grpHeader.add("radiobutton", undefined, "mm");
+    var rdoIN = grpHeader.add("radiobutton", undefined, "in");
+    rdoMM.value = (currentUnit === "mm");
+    rdoIN.value = (currentUnit === "in");
+
+    var grpHeadSpacer = grpHeader.add("group");
+    grpHeadSpacer.alignment = ["fill", "center"];
+
+    var lblLang = grpHeader.add("statictext", undefined, L.lbl_lang);
+    var langDisplayNames = [];
+    for (var li = 0; li < LANG_LIST.length; li++) langDisplayNames.push(LANG_LIST[li].name);
+    var ddlLang = grpHeader.add("dropdownlist", undefined, langDisplayNames);
+    ddlLang.preferredSize = [115, 23];
+    ddlLang.selection = getLangIndex(currentLang);
+
+    // 1-Click Presets Panel
+    var pnlPresets = rightCol.add("panel", undefined, L.pnl_presets);
+    pnlPresets.orientation = "column";
+    pnlPresets.alignChildren = ["fill", "top"];
+    pnlPresets.spacing = 5;
+    pnlPresets.margins = [10, 12, 10, 7];
+
+    var grpQuickSlots = pnlPresets.add("group");
+    grpQuickSlots.orientation = "row";
+    grpQuickSlots.alignChildren = ["fill", "center"];
+    grpQuickSlots.spacing = 6;
+
+    var quickSlotBtns = [];
+    for (var q = 0; q < QUICK_SLOT_COUNT; q++) {
+        var qb = grpQuickSlots.add("button", undefined, L.slot_empty + (q + 1));
+        qb.preferredSize = [156, 23];
+        quickSlotBtns.push(qb);
+    }
+
+    var grpPresetRow = pnlPresets.add("group");
+    grpPresetRow.orientation = "row";
+    grpPresetRow.alignChildren = ["left", "center"];
+    grpPresetRow.spacing = 6;
+
+    var lblPreset = grpPresetRow.add("statictext", undefined, L.lbl_preset);
+    var ddlPresets = grpPresetRow.add("dropdownlist", undefined, []);
+    ddlPresets.preferredSize = [245, 23];
+
+    var btnSavePreset = grpPresetRow.add("button", undefined, L.btn_preset_save);
+    btnSavePreset.preferredSize = [105, 23];
+    var btnUpdPreset = grpPresetRow.add("button", undefined, L.btn_preset_upd);
+    btnUpdPreset.preferredSize = [94, 23];
+    var btnPinPreset = grpPresetRow.add("button", undefined, L.btn_preset_pin);
+    btnPinPreset.preferredSize = [88, 23];
+    var btnDelPreset = grpPresetRow.add("button", undefined, "−");
+    btnDelPreset.preferredSize = [28, 23];
+    btnDelPreset.helpTip = L.tip_preset_del;
+
+    // Panel 1: Source (Single PDF or Folder of PDFs + Images)
+    var pnlSource = rightCol.add("panel", undefined, L.pnl_source);
+    pnlSource.orientation = "column";
+    pnlSource.alignChildren = ["fill", "top"];
+    pnlSource.spacing = 5;
+    pnlSource.margins = [10, 12, 10, 7];
+
+    var grpSrcMode = pnlSource.add("group");
+    grpSrcMode.orientation = "row";
+    grpSrcMode.alignChildren = ["left", "center"];
+    grpSrcMode.spacing = 14;
+
+    var rdoSrcPdf = grpSrcMode.add("radiobutton", undefined, L.rdo_pdf);
+    var rdoSrcFolder = grpSrcMode.add("radiobutton", undefined, L.rdo_folder);
+    rdoSrcPdf.value = (sourceMode === "pdf");
+    rdoSrcFolder.value = (sourceMode === "folder");
+
+    var grpSrcSpacer = grpSrcMode.add("group");
+    grpSrcSpacer.alignment = ["fill", "center"];
+
+    var btnCheckFiles = grpSrcMode.add("button", undefined, L.btn_check);
+    btnCheckFiles.preferredSize = [132, 22];
+    btnCheckFiles.helpTip = L.tip_check;
+
+    var grpSrcPath = pnlSource.add("group");
+    grpSrcPath.orientation = "row";
+    grpSrcPath.alignChildren = ["left", "center"];
+    grpSrcPath.spacing = 6;
+
+    var txtSourcePath = grpSrcPath.add("edittext", undefined, "");
+    txtSourcePath.preferredSize = [480, 23];
+    txtSourcePath.readonly = true;
+
+    var btnBrowseSource = grpSrcPath.add("button", undefined, sourceMode === "folder" ? L.btn_browse_dir : L.btn_browse_pdf);
+    btnBrowseSource.preferredSize = [132, 23];
+
+    var btnRescanSource = grpSrcPath.add("button", undefined, L.btn_rescan);
+    btnRescanSource.preferredSize = [28, 23];
+    btnRescanSource.helpTip = L.tip_rescan;
+
+    var stripSourceStatus = makeColoredStatusStrip(pnlSource, 650, 21, "info");
+
+    // Panel 2: Layout Scheme & Duplex Printing
+    var pnlScheme = rightCol.add("panel", undefined, L.pnl_scheme);
+    pnlScheme.orientation = "column";
+    pnlScheme.alignChildren = ["fill", "top"];
+    pnlScheme.spacing = 5;
+    pnlScheme.margins = [10, 12, 10, 7];
+
+    var grpSchemeRow1 = pnlScheme.add("group");
+    grpSchemeRow1.orientation = "row";
+    grpSchemeRow1.alignChildren = ["left", "center"];
+    grpSchemeRow1.spacing = 6;
+
+    var lblScheme = grpSchemeRow1.add("statictext", undefined, L.lbl_scheme);
+    lblScheme.preferredSize.width = 74;
+    var ddlScheme = grpSchemeRow1.add("dropdownlist", undefined, L.schemes);
+    ddlScheme.preferredSize = [355, 23];
+    ddlScheme.selection = (ls.schemeIdx !== undefined && ls.schemeIdx < 3) ? ls.schemeIdx : 0;
+
+    var grpSchSp1 = grpSchemeRow1.add("group");
+    grpSchSp1.alignment = ["fill", "center"];
+
+    var lblCopies = grpSchemeRow1.add("statictext", undefined, L.lbl_copies);
+    var editCopies = grpSchemeRow1.add("edittext", undefined, String(ls.copies || 1));
+    editCopies.characters = 4;
+
+    var grpSchemeRow2 = pnlScheme.add("group");
+    grpSchemeRow2.orientation = "row";
+    grpSchemeRow2.alignChildren = ["left", "center"];
+    grpSchemeRow2.spacing = 6;
+
+    var lblSides = grpSchemeRow2.add("statictext", undefined, L.lbl_sides);
+    lblSides.preferredSize.width = 74;
+    var ddlSides = grpSchemeRow2.add("dropdownlist", undefined, L.sides);
+    ddlSides.preferredSize = [270, 23];
+    ddlSides.selection = (ls.sidesIdx !== undefined && ls.sidesIdx < 3) ? ls.sidesIdx : 0;
+
+    var chkRotBack180 = grpSchemeRow2.add("checkbox", undefined, L.chk_rot_back);
+    chkRotBack180.value = Boolean(ls.rotBack180);
+
+    var grpSchSp2 = grpSchemeRow2.add("group");
+    grpSchSp2.alignment = ["fill", "center"];
+
+    var lblTotalItems = grpSchemeRow2.add("statictext", undefined, L.lbl_total_items);
+    var editTotalItems = grpSchemeRow2.add("edittext", undefined, String(ls.totalItems || 8));
+    editTotalItems.characters = 4;
+
+    // Panel 3: Cell Dimensions & Image/PDF Scaling
+    var pnlCard = rightCol.add("panel", undefined, L.pnl_card);
+    pnlCard.orientation = "column";
+    pnlCard.alignChildren = ["fill", "top"];
+    pnlCard.spacing = 5;
+    pnlCard.margins = [10, 12, 10, 7];
+
+    var grpCardDims = pnlCard.add("group");
+    grpCardDims.orientation = "row";
+    grpCardDims.alignChildren = ["left", "center"];
+    grpCardDims.spacing = 5;
+
+    var lblCardW = grpCardDims.add("statictext", undefined, L.lbl_card_w);
+    lblCardW.preferredSize.width = 74;
+    var editCardW = grpCardDims.add("edittext", undefined, String(ls.cardW !== undefined ? ls.cardW : (currentUnit === "in" ? 3.5 : 94)));
+    editCardW.characters = 5;
+
+    var btnSwapCard = grpCardDims.add("button", undefined, "⇄");
+    btnSwapCard.preferredSize = [26, 22];
+
+    var lblCardH = grpCardDims.add("statictext", undefined, L.lbl_card_h);
+    var editCardH = grpCardDims.add("edittext", undefined, String(ls.cardH !== undefined ? ls.cardH : (currentUnit === "in" ? 2.0 : 54)));
+    editCardH.characters = 5;
+
+    var btnReadFromSrc = grpCardDims.add("button", undefined, L.btn_from_src);
+    btnReadFromSrc.preferredSize = [78, 22];
+    btnReadFromSrc.helpTip = L.tip_from_src;
+
+    var grpCardSp = grpCardDims.add("group");
+    grpCardSp.alignment = ["fill", "center"];
+
+    var cardPresetBtns = [];
+    for (var cpI = 0; cpI < 4; cpI++) {
+        var cpb = grpCardDims.add("button", undefined, "");
+        cpb.preferredSize = [68, 22];
+        cardPresetBtns.push(cpb);
+    }
+
+    var grpPhotoPresets = pnlCard.add("group");
+    grpPhotoPresets.orientation = "row";
+    grpPhotoPresets.alignChildren = ["left", "center"];
+    grpPhotoPresets.spacing = 5;
+
+    var lblPhotoPresets = grpPhotoPresets.add("statictext", undefined, L.lbl_photo_presets);
+    lblPhotoPresets.preferredSize.width = 96;
+
+    var photoPresetBtns = [];
+    for (var ppI = 0; ppI < 4; ppI++) {
+        var ppb = grpPhotoPresets.add("button", undefined, "");
+        ppb.preferredSize = [76, 22];
+        photoPresetBtns.push(ppb);
+    }
+
+    var lblPhotoBleedTag = grpPhotoPresets.add("statictext", undefined, "");
+    lblPhotoBleedTag.preferredSize.width = 210;
+
+    var grpCardFit = pnlCard.add("group");
+    grpCardFit.orientation = "row";
+    grpCardFit.alignChildren = ["left", "center"];
+    grpCardFit.spacing = 5;
+
+    var lblFit = grpCardFit.add("statictext", undefined, L.lbl_fit);
+    lblFit.preferredSize.width = 74;
+    var ddlFit = grpCardFit.add("dropdownlist", undefined, L.fits);
+    ddlFit.preferredSize = [235, 23];
+    ddlFit.selection = (ls.fitIdx !== undefined && ls.fitIdx < 4) ? ls.fitIdx : 0;
+
+    var lblInset = grpCardFit.add("statictext", undefined, L.lbl_inset);
+    var editInset = grpCardFit.add("edittext", undefined, String(ls.inset !== undefined ? ls.inset : (currentUnit === "in" ? 0.2 : 5)));
+    editInset.characters = 3;
+    var lblInsetFormula = grpCardFit.add("statictext", undefined, "");
+    lblInsetFormula.preferredSize.width = 80;
+
+    var lblAutoRot = grpCardFit.add("statictext", undefined, L.lbl_autorot);
+    var ddlAutoRot = grpCardFit.add("dropdownlist", undefined, L.autorots);
+    ddlAutoRot.preferredSize = [130, 23];
+    ddlAutoRot.selection = (ls.autoRotIdx !== undefined && ls.autoRotIdx < 3) ? ls.autoRotIdx : 0;
+
+    // Panel 4: Print Sheet, Grid, Gutters & Crop Marks
+    var pnlSheet = rightCol.add("panel", undefined, L.pnl_sheet);
+    pnlSheet.orientation = "column";
+    pnlSheet.alignChildren = ["fill", "top"];
+    pnlSheet.spacing = 5;
+    pnlSheet.margins = [10, 12, 10, 7];
+
+    var grpSheetDims = pnlSheet.add("group");
+    grpSheetDims.orientation = "row";
+    grpSheetDims.alignChildren = ["left", "center"];
+    grpSheetDims.spacing = 5;
+
+    var lblSheetW = grpSheetDims.add("statictext", undefined, L.lbl_sheet_w);
+    lblSheetW.preferredSize.width = 74;
+    var editSheetW = grpSheetDims.add("edittext", undefined, String(ls.sheetW !== undefined ? ls.sheetW : (currentUnit === "in" ? 13 : 320)));
+    editSheetW.characters = 5;
+
+    var btnSwapSheet = grpSheetDims.add("button", undefined, "⇄");
+    btnSwapSheet.preferredSize = [26, 22];
+
+    var lblSheetH = grpSheetDims.add("statictext", undefined, L.lbl_sheet_h);
+    var editSheetH = grpSheetDims.add("edittext", undefined, String(ls.sheetH !== undefined ? ls.sheetH : (currentUnit === "in" ? 19 : 450)));
+    editSheetH.characters = 5;
+
+    var grpSheetSp = grpSheetDims.add("group");
+    grpSheetSp.alignment = ["fill", "center"];
+
+    var sheetPresetBtns = [];
+    for (var spI = 0; spI < 4; spI++) {
+        var spb = grpSheetDims.add("button", undefined, "");
+        spb.preferredSize = [72, 22];
+        sheetPresetBtns.push(spb);
+    }
+
+    var grpGridGaps = pnlSheet.add("group");
+    grpGridGaps.orientation = "row";
+    grpGridGaps.alignChildren = ["left", "center"];
+    grpGridGaps.spacing = 5;
+
+    var chkAutoGrid = grpGridGaps.add("checkbox", undefined, L.chk_auto_grid);
+    chkAutoGrid.value = (ls.autoGrid !== undefined) ? Boolean(ls.autoGrid) : true;
+
+    var lblCols = grpGridGaps.add("statictext", undefined, L.lbl_cols);
+    var editCols = grpGridGaps.add("edittext", undefined, String(ls.cols || 3));
+    editCols.characters = 3;
+    var lblRows = grpGridGaps.add("statictext", undefined, L.lbl_rows);
+    var editRows = grpGridGaps.add("edittext", undefined, String(ls.rows || 8));
+    editRows.characters = 3;
+
+    var btnCalcAutoGrid = grpGridGaps.add("button", undefined, L.btn_auto_grid);
+    btnCalcAutoGrid.preferredSize = [58, 22];
+
+    var lblGaps = grpGridGaps.add("statictext", undefined, L.lbl_gaps);
+    var editGapX = grpGridGaps.add("edittext", undefined, String(ls.gapX !== undefined ? ls.gapX : 0));
+    editGapX.characters = 3;
+    var editGapY = grpGridGaps.add("edittext", undefined, String(ls.gapY !== undefined ? ls.gapY : 0));
+    editGapY.characters = 3;
+    var btnZeroGaps = grpGridGaps.add("button", undefined, "0/0");
+    btnZeroGaps.preferredSize = [34, 22];
+
+    var lblMargins = grpGridGaps.add("statictext", undefined, L.lbl_margins);
+    var editMarginX = grpGridGaps.add("edittext", undefined, String(ls.marginX || "Auto"));
+    editMarginX.characters = 4;
+    var editMarginY = grpGridGaps.add("edittext", undefined, String(ls.marginY || "Auto"));
+    editMarginY.characters = 4;
+    var btnCenterMargins = grpGridGaps.add("button", undefined, L.btn_center);
+    btnCenterMargins.preferredSize = [52, 22];
+
+    var grpMarksRow = pnlSheet.add("group");
+    grpMarksRow.orientation = "row";
+    grpMarksRow.alignChildren = ["left", "center"];
+    grpMarksRow.spacing = 4;
+
+    var chkMarks = grpMarksRow.add("checkbox", undefined, L.chk_marks);
+    chkMarks.value = (ls.drawMarks !== undefined) ? Boolean(ls.drawMarks) : true;
+
+    var lblBleed = grpMarksRow.add("statictext", undefined, L.lbl_bleed);
+    var editBleed = grpMarksRow.add("edittext", undefined, String(ls.bleed !== undefined ? ls.bleed : (currentUnit === "in" ? 0.1 : 2)));
+    editBleed.characters = 3;
+
+    var btnBleed2 = grpMarksRow.add("button", undefined, "2");
+    btnBleed2.preferredSize = [24, 21];
+    btnBleed2.helpTip = fmtLoc(L.tip_bleed_preset, "2");
+    var btnBleed25 = grpMarksRow.add("button", undefined, "2.5");
+    btnBleed25.preferredSize = [30, 21];
+    btnBleed25.helpTip = fmtLoc(L.tip_bleed_preset, "2.5");
+    var btnBleed3 = grpMarksRow.add("button", undefined, "3");
+    btnBleed3.preferredSize = [24, 21];
+    btnBleed3.helpTip = fmtLoc(L.tip_bleed_preset, "3");
+
+    var lblOffset = grpMarksRow.add("statictext", undefined, L.lbl_offset);
+    var editOffset = grpMarksRow.add("edittext", undefined, String(ls.offset !== undefined ? ls.offset : 0));
+    editOffset.characters = 3;
+
+    var lblMarkLen = grpMarksRow.add("statictext", undefined, L.lbl_mark_len);
+    var editMarkLen = grpMarksRow.add("edittext", undefined, String(ls.markLen !== undefined ? ls.markLen : (currentUnit === "in" ? 0.1 : 3)));
+    editMarkLen.characters = 3;
+
+    var lblMarkWt = grpMarksRow.add("statictext", undefined, L.lbl_mark_wt);
+    var editMarkWt = grpMarksRow.add("edittext", undefined, String(ls.markWeight !== undefined ? ls.markWeight : 0.25));
+    editMarkWt.characters = 4;
+    grpMarksRow.add("statictext", undefined, "pt");
+
+    var grpMarksSp = grpMarksRow.add("group");
+    grpMarksSp.alignment = ["fill", "center"];
+
+    var chkSlug = grpMarksRow.add("checkbox", undefined, L.chk_slug);
+    chkSlug.value = (ls.drawSlug !== undefined) ? Boolean(ls.drawSlug) : true;
+
+    // 5. Colored Geometry & Pre-Flight Status Strip
+    var stripPreflight = makeColoredStatusStrip(rightCol, 675, 22, "summary");
+
+    // 6. Action Buttons + Animated Badges Footer
+    var grpActions = rightCol.add("group");
+    grpActions.orientation = "row";
+    grpActions.alignment = ["fill", "bottom"];
+    grpActions.alignChildren = ["left", "center"];
+    grpActions.spacing = 7;
+
+    var badgeGh = makeAnimatedBadgeLink(grpActions, "GitHub", "gh", function () {
+        return "https://github.com/SaidAuita/adobe-indesign-pdf-imposition";
+    });
+    var badgeAi = makeAnimatedBadgeLink(grpActions, "AI code PRO", "ai", function () {
+        return (currentLang === "ru") ? "https://ph-cu-s.com/ru/ai-code-pro" : "https://ph-cu-s.com/ai-code-pro";
+    });
+    var badgeId = makeAnimatedBadgeLink(grpActions, "ID code PRO", "id", function () {
+        return (currentLang === "ru") ? "https://ph-cu-s.com/ru/id-code-pro" : "https://ph-cu-s.com/id-code-pro";
+    });
+    var badgeTools = makeAnimatedBadgeLink(grpActions, "ph-cu-s.com/tools", "tools", function () {
+        return (currentLang === "ru") ? "https://ph-cu-s.com/ru/tools" : "https://ph-cu-s.com/tools";
+    });
+
+    var grpActSpacer = grpActions.add("group");
+    grpActSpacer.alignment = ["fill", "center"];
+
+    var btnCancel = grpActions.add("button", undefined, L.btn_cancel, { name: "cancel" });
+    btnCancel.preferredSize = [86, 27];
+
+    var btnImpose = grpActions.add("button", undefined, L.btn_impose, { name: "ok" });
+    btnImpose.preferredSize = [172, 27];
+
+    // ------------------------------------------------------------------------
+    // 9. REACTIVE UI LOGIC, PRE-FLIGHT VALIDATION & LIVE PREVIEW RENDERER
+    // ------------------------------------------------------------------------
+    function updateSizePresetButtonLabels() {
+        var isIn = (currentUnit === "in");
+        var cArr = isIn ? CARD_PRESETS_IN : CARD_PRESETS_MM;
+        var sArr = isIn ? SHEET_PRESETS_IN : SHEET_PRESETS_MM;
+        var pArr = isIn ? PHOTO_TRIM_IN : PHOTO_TRIM_MM;
+        var bl = Math.max(0, parseNum(editBleed.text, 0));
+        var u = isIn ? (L.unit_in || "in") : (L.unit_mm || "mm");
+        var dec = isIn ? 3 : 1;
+        for (var i = 0; i < 4; i++) {
+            cardPresetBtns[i].text = cArr[i][0] + "×" + cArr[i][1];
+            sheetPresetBtns[i].text = sArr[i][0] + "×" + sArr[i][1];
+            var tw = pArr[i][0], th = pArr[i][1];
+            var cw = fmtNum(tw + bl * 2, dec), ch = fmtNum(th + bl * 2, dec);
+            photoPresetBtns[i].text = tw + "×" + th;
+            photoPresetBtns[i].helpTip = fmtLoc(L.tip_photo_preset, tw, th, fmtNum(bl, dec), cw + "×" + ch, u);
+        }
+        lblPhotoBleedTag.text = fmtLoc(L.lbl_photo_bleed_tag, fmtNum(bl, dec), u);
+    }
+
+    function syncControlEnablement() {
+        var isDuplex = (ddlSides.selection && ddlSides.selection.index > 0);
+        chkRotBack180.enabled = isDuplex;
+
+        var isInset = (ddlFit.selection && ddlFit.selection.index === 2);
+        lblInset.enabled = isInset;
+        editInset.enabled = isInset;
+        lblInsetFormula.enabled = isInset;
+
+        var isAutoG = Boolean(chkAutoGrid.value);
+        editCols.enabled = !isAutoG;
+        editRows.enabled = !isAutoG;
+
+        var mOn = Boolean(chkMarks.value);
+        lblOffset.enabled = mOn;
+        editOffset.enabled = mOn;
+        lblMarkLen.enabled = mOn;
+        editMarkLen.enabled = mOn;
+        lblMarkWt.enabled = mOn;
+        editMarkWt.enabled = mOn;
+
+        btnCheckFiles.enabled = (sourceMode === "folder" && currentFolder !== null && currentFolder.exists);
+    }
+
+    function calcAutoGridDimensions(sW, sH, cW, cH, gX, gY, markSpace) {
+        if (cW <= 0 || cH <= 0 || sW <= 0 || sH <= 0) return { cols: 0, rows: 0 };
+        var availW = sW - markSpace * 2;
+        var availH = sH - markSpace * 2;
+        var mc = (availW >= cW - 0.001) ? Math.max(0, Math.floor((availW + gX + 0.001) / (cW + gX))) : 0;
+        var mr = (availH >= cH - 0.001) ? Math.max(0, Math.floor((availH + gY + 0.001) / (cH + gY))) : 0;
+        return { cols: mc, rows: mr };
+    }
+
+    function collectParams() {
+        var cW = parseNum(editCardW.text, 0);
+        var cH = parseNum(editCardH.text, 0);
+        var sW = parseNum(editSheetW.text, 0);
+        var sH = parseNum(editSheetH.text, 0);
+        var gX = parseNum(editGapX.text, 0);
+        var gY = parseNum(editGapY.text, 0);
+        var bl = parseNum(editBleed.text, 0);
+        var off = parseNum(editOffset.text, 0);
+        var mLen = parseNum(editMarkLen.text, 0);
+        var mWt = parseNum(editMarkWt.text, 0.25);
+        var drawM = Boolean(chkMarks.value);
+        var markSpace = drawM ? (off + mLen) : 0;
+
+        var autoFit = calcAutoGridDimensions(sW, sH, cW, cH, gX, gY, markSpace);
+        var cols = parseInt(editCols.text, 10) || 1;
+        var rows = parseInt(editRows.text, 10) || 1;
+        if (chkAutoGrid.value) {
+            cols = Math.max(1, autoFit.cols);
+            rows = Math.max(1, autoFit.rows);
+            editCols.text = String(cols);
+            editRows.text = String(rows);
+        }
+
+        var autoRotIdx = ddlAutoRot.selection ? ddlAutoRot.selection.index : 0;
+        var autoRotStr = (autoRotIdx === 1) ? "cw" : ((autoRotIdx === 2) ? "off" : "ccw");
+
+        var srcLabel = "Document";
+        if (sourceMode === "pdf" && currentPdfFile) {
+            try { srcLabel = File.decode(currentPdfFile.name); } catch (e1) { srcLabel = currentPdfFile.name; }
+        } else if (sourceMode === "folder" && currentFolder) {
+            try { srcLabel = File.decode(currentFolder.name); } catch (e2) { srcLabel = currentFolder.name; }
+        }
+
+        return {
+            unit: currentUnit,
+            useInches: (currentUnit === "in"),
+            sourceMode: sourceMode,
+            sourceLabel: srcLabel,
+            schemeIdx: ddlScheme.selection ? ddlScheme.selection.index : 0,
+            sidesIdx: ddlSides.selection ? ddlSides.selection.index : 0,
+            rotBack180: Boolean(chkRotBack180.value),
+            copies: Math.max(1, parseInt(editCopies.text, 10) || 1),
+            totalItems: Math.max(1, parseInt(editTotalItems.text, 10) || 1),
+            cardW: cW,
+            cardH: cH,
+            fitIdx: ddlFit.selection ? ddlFit.selection.index : 0,
+            inset: parseNum(editInset.text, 0),
+            autoRotIdx: autoRotIdx,
+            autoRotate: autoRotStr,
+            sheetW: sW,
+            sheetH: sH,
+            autoGrid: Boolean(chkAutoGrid.value),
+            cols: cols,
+            rows: rows,
+            autoMaxCols: autoFit.cols,
+            autoMaxRows: autoFit.rows,
+            gapX: gX,
+            gapY: gY,
+            marginX: editMarginX.text,
+            marginY: editMarginY.text,
+            drawMarks: drawM,
+            bleed: bl,
+            offset: off,
+            markLen: mLen,
+            markWeight: mWt,
+            markSpace: markSpace,
+            drawSlug: Boolean(chkSlug.value),
+            themeIdx: ddlTheme.selection ? ddlTheme.selection.index : 0
+        };
+    }
+
+    function runPreflightCheck(p, plan) {
+        var u = p.useInches ? (L.unit_in || "in") : (L.unit_mm || "mm");
+        var errors = [];
+        var warnings = [];
+
+        if (p.cardW <= 0 || p.cardH <= 0 || p.sheetW <= 0 || p.sheetH <= 0) {
+            errors.push(L.err_dims_zero);
+        }
+
+        if (p.bleed < 0) {
+            errors.push(L.err_bleed_neg);
+        } else if (p.cardW > 0 && p.cardH > 0 && (p.bleed * 2 >= p.cardW || p.bleed * 2 >= p.cardH)) {
+            errors.push(fmtLoc(L.err_bleed_exceeds, p.bleed, p.cardW, p.cardH));
+        }
+
+        if (p.fitIdx === 2) {
+            if (p.inset * 2 >= p.cardW || p.inset * 2 >= p.cardH) {
+                errors.push(L.err_inset_exceeds);
+            } else if (p.inset < p.bleed) {
+                warnings.push(L.warn_inset_lt_bleed);
+            }
+        }
+
+        var gridW = plan.cols * p.cardW + (plan.cols - 1) * p.gapX;
+        var gridH = plan.rows * p.cardH + (plan.rows - 1) * p.gapY;
+        var isAutoX = (String(p.marginX).toLowerCase() === "auto" || String(p.marginX).toLowerCase() === "авто" || String(p.marginX) === "");
+        var isAutoY = (String(p.marginY).toLowerCase() === "auto" || String(p.marginY).toLowerCase() === "авто" || String(p.marginY) === "");
+        var ox = isAutoX ? ((p.sheetW - gridW) / 2.0) : parseNum(p.marginX, 0);
+        var oy = isAutoY ? ((p.sheetH - gridH) / 2.0) : parseNum(p.marginY, 0);
+
+        if (gridW > p.sheetW + 0.05 || gridH > p.sheetH + 0.05 || ox < -0.05 || oy < -0.05 || (ox + gridW > p.sheetW + 0.05) || (oy + gridH > p.sheetH + 0.05)) {
+            var ovX = Math.max(0, gridW - p.sheetW);
+            var ovY = Math.max(0, gridH - p.sheetH);
+            var rotFit = calcAutoGridDimensions(p.sheetH, p.sheetW, p.cardW, p.cardH, p.gapX, p.gapY, p.markSpace);
+            var rotHint = (rotFit.cols >= 1 && rotFit.rows >= 1 && (p.autoMaxCols === 0 || p.autoMaxRows === 0)) ? L.hint_flip_sheet : "";
+            errors.push(fmtLoc(
+                L.err_grid_overflow,
+                plan.cols, plan.rows, fmtNum(gridW, 1), fmtNum(gridH, 1),
+                fmtNum(p.sheetW, 1), fmtNum(p.sheetH, 1), u, fmtNum(ovX, 1), fmtNum(ovY, 1), rotHint
+            ));
+        } else if (p.drawMarks && (ox < p.markSpace - 0.05 || oy < p.markSpace - 0.05)) {
+            warnings.push(fmtLoc(L.warn_marks_edge, fmtNum(p.markSpace, 1), u, fmtNum(ox, 1), fmtNum(oy, 1)));
+        }
+
+        if (plan.oddParityWarning && sourceState.items.length > 0) {
+            warnings.push(fmtLoc(L.warn_odd_parity, p.totalItems));
+        }
+
+        if (sourceMode === "folder") {
+            if (sourceState.brokenFiles.length > 0) {
+                warnings.push(fmtLoc(L.warn_broken_files, sourceState.brokenFiles.length));
+            }
+            if (sourceState.mismatchedFiles.length > 0) {
+                warnings.push(fmtLoc(L.warn_mixed_dims, sourceState.mismatchedFiles.length));
+            }
+        }
+
+        return {
+            ok: (errors.length === 0),
+            errors: errors,
+            warnings: warnings,
+            orientTip: (function () {
+                if (errors.length > 0) return "";
+                var altFit = calcAutoGridDimensions(p.sheetH, p.sheetW, p.cardW, p.cardH, p.gapX, p.gapY, p.markSpace);
+                var altCount = altFit.cols * altFit.rows;
+                var curCount = plan.cols * plan.rows;
+                if (altCount > curCount && curCount >= 1) {
+                    return fmtLoc(L.warn_better_orient, altCount, curCount);
+                }
+                return "";
+            })(),
+            gridW: gridW,
+            gridH: gridH,
+            ox: ox,
+            oy: oy
+        };
+    }
+
+    function updateSourceStatusStrip(p) {
+        if (sourceMode === "folder" && currentFolder && currentFolder.exists && sourceState.items.length > 0 && sourceState.firstDim) {
+            var u = p.useInches ? (L.unit_in || "in") : (L.unit_mm || "mm");
+            var fw = p.useInches ? mmToIn(sourceState.firstDim.widthMM, 3) : sourceState.firstDim.widthMM;
+            var fh = p.useInches ? mmToIn(sourceState.firstDim.heightMM, 3) : sourceState.firstDim.heightMM;
+            var dpiNote = sourceState.firstDim.normalized300 ?
+                fmtLoc(L.src_dpi_note, sourceState.firstDim.pxW, sourceState.firstDim.pxH) : "";
+            var rotCount = 0;
+            var lim = Math.min(p.totalItems, sourceState.items.length);
+            for (var ri = 0; ri < lim; ri++) {
+                if (willItemAutoRotate(sourceState.items[ri], p.cardW, p.cardH, p.autoRotate)) rotCount++;
+            }
+            var totalFilesCount = sourceState.pdfCount + sourceState.rasterCount;
+            var breakdown = "PDF: " + sourceState.pdfCount + L.src_raster_lbl + sourceState.rasterCount;
+            if (sourceState.items.length !== totalFilesCount) {
+                breakdown += L.src_pages_lbl + sourceState.items.length;
+            }
+            if (rotCount > 0) {
+                breakdown += L.src_rot_lbl + rotCount;
+            }
+            if (sourceState.brokenFiles.length > 0 || sourceState.mismatchedFiles.length > 0) {
+                stripSourceStatus.setStatus(
+                    fmtLoc(L.src_warn_dir, totalFilesCount, breakdown, (sourceState.mismatchedFiles.length + sourceState.brokenFiles.length)),
+                    "warn"
+                );
+            } else {
+                stripSourceStatus.setStatus(
+                    fmtLoc(L.src_ok_dir, totalFilesCount, breakdown, fw, fh, u, dpiNote),
+                    "ok"
+                );
+            }
+        }
+    }
+
+    function updateAllCalculations() {
+        syncControlEnablement();
+        updateSizePresetButtonLabels();
+        var p = collectParams();
+        var u = p.useInches ? (L.unit_in || "in") : (L.unit_mm || "mm");
+
+        var cleanAfterTrim = Math.round((p.inset - p.bleed) * 100) / 100;
+        lblInsetFormula.text = "(" + fmtNum(p.inset, 1) + "−" + fmtNum(p.bleed, 1) + "=" + fmtNum(cleanAfterTrim, 1) + " " + u + ")";
+
+        updateSourceStatusStrip(p);
+
+        currentPlan = buildImpositionPlan(sourceState.items, {
+            totalLimit: p.totalItems,
+            copies: p.copies,
+            schemeIdx: p.schemeIdx,
+            sidesIdx: p.sidesIdx,
+            cols: p.cols,
+            rows: p.rows
+        });
+
+        if (previewFlatIdx >= currentPlan.flats.length) previewFlatIdx = 0;
+        if (previewFlatIdx < 0) previewFlatIdx = 0;
+
+        var pf = runPreflightCheck(p, currentPlan);
+
+        // Update Bottom Pre-Flight Colored Strip
+        if (!pf.ok) {
+            stripPreflight.setStatus("▲ " + pf.errors[0], "error");
+        } else if (pf.warnings.length > 0) {
+            stripPreflight.setStatus(fmtLoc(L.status_warn_sheets, pf.warnings[0], currentPlan.physicalSheets), "warn");
+        } else if (pf.orientTip) {
+            stripPreflight.setStatus(fmtLoc(L.status_warn_sheets, pf.orientTip, currentPlan.physicalSheets), "warn");
+        } else {
+            var sideCountStr = currentPlan.isDuplex ?
+                fmtLoc(L.status_duplex_flats, currentPlan.flats.length) :
+                " (4+0)";
+            stripPreflight.setStatus(
+                fmtLoc(
+                    L.status_ok_summary,
+                    currentPlan.cols, currentPlan.rows, currentPlan.perSheet,
+                    fmtNum(pf.ox, 1), fmtNum(pf.oy, 1), u, currentPlan.physicalSheets, sideCountStr
+                ),
+                "ok"
+            );
+        }
+
+        // Update Left Preview Headers & Nav
+        if (!pf.ok && (pf.gridW > p.sheetW + 0.05 || pf.gridH > p.sheetH + 0.05)) {
+            lblPrevSheet.text = fmtLoc(
+                L.prev_sheet_overflow,
+                fmtNum(p.sheetW, 1), fmtNum(p.sheetH, 1), u, fmtNum(pf.gridW, 1), fmtNum(pf.gridH, 1)
+            );
+        } else {
+            lblPrevSheet.text = fmtLoc(
+                L.prev_sheet_info,
+                fmtNum(p.sheetW, 1), fmtNum(p.sheetH, 1), u, fmtNum(pf.ox, 1), fmtNum(pf.oy, 1)
+            );
+        }
+
+        var trimW = Math.max(0, p.cardW - p.bleed * 2);
+        var trimH = Math.max(0, p.cardH - p.bleed * 2);
+        lblPrevCell.text = fmtLoc(
+            L.prev_cell_info,
+            fmtNum(p.cardW, 1), fmtNum(p.cardH, 1), u, fmtNum(trimW, 1), fmtNum(trimH, 1), fmtNum(p.bleed, 1)
+        );
+
+        var schLabel = (L.short_schemes && L.short_schemes[p.schemeIdx]) ? L.short_schemes[p.schemeIdx] : "";
+        lblPrevGrid.text = fmtLoc(
+            L.prev_grid_info,
+            currentPlan.cols, currentPlan.rows, currentPlan.perSheet, schLabel, currentPlan.physicalSheets
+        );
+
+        var activeFlat = (currentPlan.flats && currentPlan.flats.length > 0) ? currentPlan.flats[previewFlatIdx] : { sheetNum: 1, isBack: false };
+        var sideText = activeFlat.isBack ? L.nav_back : L.nav_front;
+        lblFlatNav.text = L.nav_sheet + activeFlat.sheetNum + L.nav_of + Math.max(1, currentPlan.physicalSheets) + " — " + sideText;
+
+        btnFirstFlat.enabled = (previewFlatIdx > 0);
+        btnPrevFlat.enabled = (previewFlatIdx > 0);
+        btnNextFlat.enabled = (previewFlatIdx < currentPlan.flats.length - 1);
+        btnLastFlat.enabled = (previewFlatIdx < currentPlan.flats.length - 1);
+
+        try { previewCanvas.hide(); previewCanvas.show(); } catch (ePrev) {}
+    }
+
+    // Live Vector Canvas Renderer
+    previewCanvas.onDraw = function () {
+        try {
+            var g = this.graphics;
+            var isDark = (!ddlTheme.selection || ddlTheme.selection.index === 0);
+            g.newPath();
+            g.rectPath(0, 0, canvasW, canvasH);
+            g.fillPath(g.newBrush(g.BrushType.SOLID_COLOR, isDark ? [0.24, 0.245, 0.255, 1] : [0.93, 0.935, 0.945, 1]));
+
+            var p = collectParams();
+            var plan = currentPlan || buildImpositionPlan(sourceState.items, p);
+            var sW_mm = Math.max(1, p.sheetW || 320);
+            var sH_mm = Math.max(1, p.sheetH || 450);
+            var cW_mm = Math.max(1, p.cardW || 94);
+            var cH_mm = Math.max(1, p.cardH || 54);
+            var gridW = plan.cols * cW_mm + (plan.cols - 1) * p.gapX;
+            var gridH = plan.rows * cH_mm + (plan.rows - 1) * p.gapY;
+
+            var isAutoX = (String(p.marginX).toLowerCase() === "auto" || String(p.marginX).toLowerCase() === "авто" || String(p.marginX) === "");
+            var isAutoY = (String(p.marginY).toLowerCase() === "auto" || String(p.marginY).toLowerCase() === "авто" || String(p.marginY) === "");
+            var ox = isAutoX ? ((sW_mm - gridW) / 2.0) : parseNum(p.marginX, 0);
+            var oy = isAutoY ? ((sH_mm - gridH) / 2.0) : parseNum(p.marginY, 0);
+
+            var isOverflow = (gridW > sW_mm + 0.05 || gridH > sH_mm + 0.05 || ox < -0.05 || oy < -0.05 || ox + gridW > sW_mm + 0.05 || oy + gridH > sH_mm + 0.05);
+
+            var envW = Math.max(sW_mm, gridW + 8);
+            var envH = Math.max(sH_mm, gridH + 8);
+            var pad = 22;
+            var scale = Math.min((canvasW - pad * 2) / envW, (canvasH - pad * 2) / envH);
+
+            var sW = sW_mm * scale;
+            var sH = sH_mm * scale;
+            var sX = (canvasW - sW) / 2.0;
+            var sY = (canvasH - sH) / 2.0;
+
+            // Shadow & White Paper Sheet
+            g.newPath();
+            g.rectPath(sX + 3, sY + 3, sW, sH);
+            g.fillPath(g.newBrush(g.BrushType.SOLID_COLOR, [0.06, 0.06, 0.06, 0.45]));
+
+            g.newPath();
+            g.rectPath(sX, sY, sW, sH);
+            g.fillPath(g.newBrush(g.BrushType.SOLID_COLOR, [1.0, 1.0, 1.0, 1]));
+            g.strokePath(g.newPen(g.PenType.SOLID_COLOR, isOverflow ? [0.92, 0.20, 0.20, 1] : [0.42, 0.44, 0.48, 1], isOverflow ? 1.8 : 1.0));
+
+            var activeFlat = (plan.flats && plan.flats[previewFlatIdx]) ? plan.flats[previewFlatIdx] : null;
+            var isBack = Boolean(activeFlat && activeFlat.isBack);
+            var rot180 = Boolean(isBack && p.rotBack180);
+
+            var drawOX = rot180 ? (sW_mm - (ox + gridW)) : ox;
+            var drawOY = rot180 ? (sH_mm - (oy + gridH)) : oy;
+            var gX0 = sX + drawOX * scale;
+            var gY0 = sY + drawOY * scale;
+
+            var emptyBrush = g.newBrush(g.BrushType.SOLID_COLOR, [0.95, 0.95, 0.96, 0.55]);
+            var overBrush  = g.newBrush(g.BrushType.SOLID_COLOR, [1.00, 0.78, 0.78, 0.90]);
+            var cellPen    = g.newPen(g.PenType.SOLID_COLOR, [0.24, 0.50, 0.85, 0.95], 1.0);
+            var trimPen    = g.newPen(g.PenType.SOLID_COLOR, [0.20, 0.62, 0.88, 0.45], 0.8);
+            var overPen    = g.newPen(g.PenType.SOLID_COLOR, [0.88, 0.16, 0.16, 1.0], 1.3);
+
+            for (var r = 0; r < plan.rows; r++) {
+                for (var c = 0; c < plan.cols; c++) {
+                    var srcR = rot180 ? (plan.rows - 1 - r) : r;
+                    var srcC = rot180 ? (plan.cols - 1 - c) : c;
+                    var cell = (activeFlat && activeFlat.grid && activeFlat.grid[srcR]) ? activeFlat.grid[srcR][srcC] : null;
+
+                    var cx = gX0 + c * (cW_mm + p.gapX) * scale;
+                    var cy = gY0 + r * (cH_mm + p.gapY) * scale;
+                    var cw = cW_mm * scale;
+                    var ch = cH_mm * scale;
+
+                    var cellOut = (cx < sX - 0.5 || cy < sY - 0.5 || cx + cw > sX + sW + 0.5 || cy + ch > sY + sH + 0.5);
+
+                    g.newPath();
+                    g.rectPath(cx, cy, cw, ch);
+                    if (cell && cell.item) {
+                        var palColor = PREVIEW_PALETTE[(cell.kindId || 0) % PREVIEW_PALETTE.length];
+                        g.fillPath(cellOut ? overBrush : g.newBrush(g.BrushType.SOLID_COLOR, palColor));
+                    } else {
+                        g.fillPath(emptyBrush);
+                    }
+                    g.strokePath(cellOut ? overPen : cellPen);
+
+                    // Inner Trim Box indicator when bleed > 0
+                    if (p.bleed > 0 && cw > p.bleed * 2 * scale + 4 && ch > p.bleed * 2 * scale + 4) {
+                        var bPx = p.bleed * scale;
+                        g.newPath();
+                        g.rectPath(cx + bPx, cy + bPx, cw - bPx * 2, ch - bPx * 2);
+                        g.strokePath(trimPen);
+                    }
+
+                    if (cell && cell.item) {
+                        var numStr = String(cell.item.shortNum || cell.item.pageNum || 1);
+                        var isLand = (cw > ch * 1.15);
+                        var autoRot90 = willItemAutoRotate(cell.item, cW_mm, cH_mm, p.autoRotate);
+                        var letterDeg = rot180 ? 180 : 0;
+                        if (autoRot90) {
+                            letterDeg += (p.autoRotate === "cw") ? 90 : -90;
+                        }
+                        var letterColor = autoRot90 ? [0.06, 0.46, 0.42, 0.94] : [0.26, 0.34, 0.48, 0.88];
+                        if (isLand) {
+                            drawVectorLetterA(g, cx + cw * 0.05, cy + ch * 0.12, cw * 0.34, ch * 0.76, letterDeg, letterColor);
+                            drawBoxVectorNumber(g, numStr, cx + cw * 0.42, cy + ch * 0.10, cw * 0.53, ch * 0.80);
+                        } else {
+                            drawVectorLetterA(g, cx + cw * 0.12, cy + ch * 0.07, cw * 0.76, ch * 0.44, letterDeg, letterColor);
+                            drawBoxVectorNumber(g, numStr, cx + cw * 0.08, cy + ch * 0.53, cw * 0.84, ch * 0.40);
+                        }
+                        if (autoRot90) {
+                            drawVectorAutoRotateBadge(g, cx, cy, cw, ch, p.autoRotate === "cw");
+                        }
+                    } else {
+                        drawBoxVectorNumber(g, "-", cx, cy, cw, ch, [0.55, 0.55, 0.58, 0.8]);
+                    }
+                }
+            }
+
+            // Draw Real Crop Marks on Preview Canvas!
+            if (p.drawMarks && p.markLen > 0) {
+                var offPx = p.offset * scale;
+                var lenPx = Math.max(2.5, p.markLen * scale);
+                var bldPx = p.bleed * scale;
+                var gW_px = gridW * scale;
+                var gH_px = gridH * scale;
+                var mPen = g.newPen(g.PenType.SOLID_COLOR, [0.12, 0.12, 0.15, 0.88], 1.0);
+
+                g.newPath();
+                for (var mc = 0; mc < plan.cols; mc++) {
+                    var cL = gX0 + mc * (cW_mm + p.gapX) * scale;
+                    var tL = cL + bldPx;
+                    var tR = cL + cW_mm * scale - bldPx;
+                    g.moveTo(tL, gY0 - offPx - lenPx); g.lineTo(tL, gY0 - offPx);
+                    g.moveTo(tL, gY0 + gH_px + offPx); g.lineTo(tL, gY0 + gH_px + offPx + lenPx);
+                    if (Math.abs(tR - tL) > 0.5) {
+                        g.moveTo(tR, gY0 - offPx - lenPx); g.lineTo(tR, gY0 - offPx);
+                        g.moveTo(tR, gY0 + gH_px + offPx); g.lineTo(tR, gY0 + gH_px + offPx + lenPx);
+                    }
+                }
+                for (var mr = 0; mr < plan.rows; mr++) {
+                    var cT = gY0 + mr * (cH_mm + p.gapY) * scale;
+                    var tT = cT + bldPx;
+                    var tB = cT + cH_mm * scale - bldPx;
+                    g.moveTo(gX0 - offPx - lenPx, tT); g.lineTo(gX0 - offPx, tT);
+                    g.moveTo(gX0 + gW_px + offPx, tT); g.lineTo(gX0 + gW_px + offPx + lenPx, tT);
+                    if (Math.abs(tB - tT) > 0.5) {
+                        g.moveTo(gX0 - offPx - lenPx, tB); g.lineTo(gX0 - offPx, tB);
+                        g.moveTo(gX0 + gW_px + offPx, tB); g.lineTo(gX0 + gW_px + offPx + lenPx, tB);
+                    }
+                }
+                g.strokePath(mPen);
+            }
+
+            // Slug preview indicator
+            if (p.drawSlug) {
+                var slW = Math.min(gridW * scale * 0.55, 110);
+                var slX = rot180 ? (gX0 + gridW * scale - slW - p.bleed * scale) : (gX0 + p.bleed * scale);
+                var slY = rot180 ? (gY0 + gridH * scale + (p.offset + p.markLen + 1) * scale) : (gY0 - (p.offset + p.markLen + 3) * scale);
+                g.newPath();
+                g.rectPath(slX, slY, Math.max(16, slW), Math.max(2, 2.2 * scale));
+                g.fillPath(g.newBrush(g.BrushType.SOLID_COLOR, [0.35, 0.42, 0.52, 0.55]));
+            }
+        } catch (eDraw) {}
+    };
+
+    // ------------------------------------------------------------------------
+    // 10. SOURCE SCANNING & ONE-CLICK PRESETS HANDLERS
+    // ------------------------------------------------------------------------
+    function applyMeasuredDimToInputs(dimObj) {
+        if (!dimObj || !dimObj.valid) return;
+        if (currentUnit === "in") {
+            editCardW.text = String(mmToIn(dimObj.widthMM, 3));
+            editCardH.text = String(mmToIn(dimObj.heightMM, 3));
+        } else {
+            editCardW.text = String(dimObj.widthMM);
+            editCardH.text = String(dimObj.heightMM);
+        }
+    }
+
+    function refreshSourceInspection(applyDims, deepCheck) {
+        var u = (currentUnit === "in") ? (L.unit_in || "in") : (L.unit_mm || "mm");
+
+        if (sourceMode === "pdf") {
+            btnBrowseSource.text = L.btn_browse_pdf;
+            if (!currentPdfFile || !currentPdfFile.exists) {
+                txtSourcePath.text = L.no_source_pdf;
+                sourceState = { items: [], firstDim: null, pdfCount: 0, rasterCount: 0, multiPagePdfs: 0, mismatchedFiles: [], brokenFiles: [], deepChecked: false };
+                stripSourceStatus.setStatus(L.src_info_pdf, "info");
+                updateAllCalculations();
+                return;
+            }
+
+            txtSourcePath.text = currentPdfFile.fsName;
+            var pdfRes = inspectSinglePdfSource(currentPdfFile);
+            if (!pdfRes.valid) {
+                sourceState.items = [];
+                stripSourceStatus.setStatus(fmtLoc(L.src_err_pdf, currentPdfFile.name), "error");
+            } else {
+                sourceState.items = pdfRes.items;
+                sourceState.firstDim = pdfRes.firstDim;
+                editTotalItems.text = String(pdfRes.pageCount);
+                if (applyDims) applyMeasuredDimToInputs(pdfRes.firstDim);
+                var dw = (currentUnit === "in") ? mmToIn(pdfRes.firstDim.widthMM, 3) : pdfRes.firstDim.widthMM;
+                var dh = (currentUnit === "in") ? mmToIn(pdfRes.firstDim.heightMM, 3) : pdfRes.firstDim.heightMM;
+                var cleanNm = "";
+                try { cleanNm = File.decode(currentPdfFile.name); } catch (eD) { cleanNm = currentPdfFile.name; }
+                stripSourceStatus.setStatus(
+                    fmtLoc(L.src_ok_pdf, cleanNm, pdfRes.pageCount, dw, dh, u),
+                    "ok"
+                );
+            }
+        } else {
+            btnBrowseSource.text = L.btn_browse_dir;
+            if (!currentFolder || !currentFolder.exists) {
+                txtSourcePath.text = L.no_source_dir;
+                sourceState = { items: [], firstDim: null, pdfCount: 0, rasterCount: 0, multiPagePdfs: 0, mismatchedFiles: [], brokenFiles: [], deepChecked: false };
+                stripSourceStatus.setStatus(L.src_info_dir, "info");
+                updateAllCalculations();
+                return;
+            }
+
+            txtSourcePath.text = currentFolder.fsName;
+            var allowSwap = (!ddlAutoRot.selection || ddlAutoRot.selection.index !== 2);
+            var dirRes = inspectFolderSource(currentFolder, Boolean(deepCheck), allowSwap);
+            sourceState = {
+                items: dirRes.items,
+                firstDim: dirRes.firstDim,
+                pdfCount: dirRes.pdfCount,
+                rasterCount: dirRes.rasterCount,
+                multiPagePdfs: dirRes.multiPagePdfs,
+                isPhotoBatch: Boolean(dirRes.isPhotoBatch),
+                mismatchedFiles: dirRes.mismatchedFiles,
+                brokenFiles: dirRes.brokenFiles,
+                deepChecked: Boolean(deepCheck)
+            };
+
+            if (!dirRes.valid || dirRes.items.length === 0) {
+                editTotalItems.text = "0";
+                stripSourceStatus.setStatus(L.src_err_dir_empty, "error");
+            } else {
+                editTotalItems.text = String(dirRes.items.length);
+                if (applyDims) {
+                    // Do NOT overwrite user's chosen print cell size (e.g. 10x15 + 2mm bleed = 104x154) when loading raw camera/phone photos!
+                    if (!dirRes.isPhotoBatch) {
+                        applyMeasuredDimToInputs(dirRes.firstDim);
+                    }
+                    // For raster folders, default Fitting to "Fill Cell Proportionally" so aspect differences never distort or leave edges
+                    if (dirRes.rasterCount > 0 && ddlFit.selection && ddlFit.selection.index === 3) {
+                        ddlFit.selection = 0;
+                    }
+                    // Ensure Auto-Rotate is enabled when opening a photo batch
+                    if (dirRes.isPhotoBatch && ddlAutoRot.selection && ddlAutoRot.selection.index === 2) {
+                        ddlAutoRot.selection = 0;
+                    }
+                }
+            }
+        }
+        previewFlatIdx = 0;
+        updateAllCalculations();
+    }
+
+    rdoSrcPdf.onClick = function () {
+        sourceMode = "pdf";
+        refreshSourceInspection(false, false);
+    };
+    rdoSrcFolder.onClick = function () {
+        sourceMode = "folder";
+        refreshSourceInspection(false, false);
+    };
+
+    btnBrowseSource.onClick = function () {
+        if (sourceMode === "pdf") {
+            var filter = (File.fs === "Windows") ? "*.pdf" : function (f) { return (f instanceof Folder) || /\.pdf$/i.test(f.name); };
+            var promptPdf = L.dlg_select_pdf;
+            var chosenPdf = null;
+            var startPdfDir = null;
+            if (currentPdfFile && currentPdfFile.parent && currentPdfFile.parent.exists) {
+                startPdfDir = currentPdfFile.parent;
+            } else if (lastRememberedPdfPath) {
+                var prevPdfObj = new File(lastRememberedPdfPath);
+                if (prevPdfObj.parent && prevPdfObj.parent.exists) startPdfDir = prevPdfObj.parent;
+            }
+            if (startPdfDir && typeof startPdfDir.openDlg === "function") {
+                chosenPdf = startPdfDir.openDlg(promptPdf, filter, false);
+            } else {
+                chosenPdf = File.openDialog(promptPdf, filter);
+            }
+            if (chosenPdf && chosenPdf.exists) {
+                currentPdfFile = chosenPdf;
+                lastRememberedPdfPath = chosenPdf.fsName;
+                refreshSourceInspection(true, false);
+            }
+        } else {
+            var startDir = null;
+            if (currentFolder && currentFolder.exists) {
+                startDir = currentFolder;
+            } else if (lastRememberedFolderPath) {
+                var prevDirObj = new Folder(lastRememberedFolderPath);
+                if (prevDirObj.exists) startDir = prevDirObj;
+            } else if (currentPdfFile && currentPdfFile.parent && currentPdfFile.parent.exists) {
+                startDir = currentPdfFile.parent;
+            } else {
+                startDir = Folder.desktop;
+            }
+            var chosenDir = Folder.selectDialog(L.dlg_select_dir, startDir);
+            if (chosenDir && chosenDir.exists) {
+                currentFolder = chosenDir;
+                lastRememberedFolderPath = chosenDir.fsName;
+                refreshSourceInspection(true, false);
+            }
+        }
+    };
+
+    btnRescanSource.onClick = function () {
+        refreshSourceInspection(false, false);
+    };
+
+    btnCheckFiles.onClick = function () {
+        if (sourceMode !== "folder" || !currentFolder || !currentFolder.exists) return;
+        refreshSourceInspection(false, true);
+        if (sourceState.brokenFiles.length === 0 && sourceState.mismatchedFiles.length === 0) {
+            alert(
+                fmtLoc(L.msg_preflight_ok, (sourceState.pdfCount + sourceState.rasterCount), sourceState.items.length),
+                L.title_preflight
+            );
+        } else {
+            var msg = [];
+            if (sourceState.brokenFiles.length > 0) {
+                msg.push(fmtLoc(L.msg_preflight_broken, sourceState.brokenFiles.length, sourceState.brokenFiles.slice(0, 10).join("\n  • ")));
+            }
+            if (sourceState.mismatchedFiles.length > 0) {
+                msg.push(fmtLoc(L.msg_preflight_mismatch, sourceState.mismatchedFiles.length, sourceState.mismatchedFiles.slice(0, 10).join("\n  • ")));
+                msg.push(L.msg_preflight_tip);
+            }
+            alert(msg.join("\n\n"), L.title_preflight);
+        }
+    };
+
+    btnReadFromSrc.onClick = function () {
+        if (sourceState.firstDim && sourceState.firstDim.valid) {
+            applyMeasuredDimToInputs(sourceState.firstDim);
+            updateAllCalculations();
+        } else {
+            btnBrowseSource.onClick();
+        }
+    };
+
+    // ------------------------------------------------------------------------
+    // 11. ONE-CLICK JOB PRESETS MANAGEMENT
+    // ------------------------------------------------------------------------
+    var isUpdatingPresetsDDL = false;
+
+    function captureJobPreset(nameStr) {
+        var p = collectParams();
+        return {
+            name: nameStr,
+            unit: p.unit,
+            schemeIdx: p.schemeIdx,
+            sidesIdx: p.sidesIdx,
+            rotBack180: p.rotBack180,
+            copies: p.copies,
+            cardW: p.cardW,
+            cardH: p.cardH,
+            fitIdx: p.fitIdx,
+            inset: p.inset,
+            autoRotIdx: p.autoRotIdx,
+            sheetW: p.sheetW,
+            sheetH: p.sheetH,
+            autoGrid: p.autoGrid,
+            cols: p.cols,
+            rows: p.rows,
+            gapX: p.gapX,
+            gapY: p.gapY,
+            marginX: p.marginX,
+            marginY: p.marginY,
+            drawMarks: p.drawMarks,
+            bleed: p.bleed,
+            offset: p.offset,
+            markLen: p.markLen,
+            markWeight: p.markWeight,
+            drawSlug: p.drawSlug
+        };
+    }
+
+    function applyJobPreset(jp) {
+        if (!jp) return;
+        if (jp.unit && jp.unit !== currentUnit) {
+            currentUnit = (jp.unit === "in") ? "in" : "mm";
+            rdoMM.value = (currentUnit === "mm");
+            rdoIN.value = (currentUnit === "in");
+            updateSizePresetButtonLabels();
+        }
+        if (jp.schemeIdx !== undefined && jp.schemeIdx < ddlScheme.items.length) ddlScheme.selection = jp.schemeIdx;
+        if (jp.sidesIdx !== undefined && jp.sidesIdx < ddlSides.items.length) ddlSides.selection = jp.sidesIdx;
+        if (jp.rotBack180 !== undefined) chkRotBack180.value = Boolean(jp.rotBack180);
+        if (jp.copies !== undefined) editCopies.text = String(jp.copies);
+        if (jp.cardW !== undefined) editCardW.text = String(jp.cardW);
+        if (jp.cardH !== undefined) editCardH.text = String(jp.cardH);
+        if (jp.fitIdx !== undefined && jp.fitIdx < ddlFit.items.length) ddlFit.selection = jp.fitIdx;
+        if (jp.inset !== undefined) editInset.text = String(jp.inset);
+        if (jp.autoRotIdx !== undefined && jp.autoRotIdx < ddlAutoRot.items.length) ddlAutoRot.selection = jp.autoRotIdx;
+        if (jp.sheetW !== undefined) editSheetW.text = String(jp.sheetW);
+        if (jp.sheetH !== undefined) editSheetH.text = String(jp.sheetH);
+        if (jp.autoGrid !== undefined) chkAutoGrid.value = Boolean(jp.autoGrid);
+        if (jp.cols !== undefined) editCols.text = String(jp.cols);
+        if (jp.rows !== undefined) editRows.text = String(jp.rows);
+        if (jp.gapX !== undefined) editGapX.text = String(jp.gapX);
+        if (jp.gapY !== undefined) editGapY.text = String(jp.gapY);
+        if (jp.marginX !== undefined) editMarginX.text = String(jp.marginX);
+        if (jp.marginY !== undefined) editMarginY.text = String(jp.marginY);
+        if (jp.drawMarks !== undefined) chkMarks.value = Boolean(jp.drawMarks);
+        if (jp.bleed !== undefined) editBleed.text = String(jp.bleed);
+        if (jp.offset !== undefined) editOffset.text = String(jp.offset);
+        if (jp.markLen !== undefined) editMarkLen.text = String(jp.markLen);
+        if (jp.markWeight !== undefined) editMarkWt.text = String(jp.markWeight);
+        if (jp.drawSlug !== undefined) chkSlug.value = Boolean(jp.drawSlug);
+
+        appState.selectedPreset = jp.name;
+        previewFlatIdx = 0;
+        refreshPresetsUI();
+        updateAllCalculations();
+        persistCurrentState();
+    }
+
+    function refreshPresetsUI() {
+        var list = appState.jobPresets || [];
+        for (var q = 0; q < QUICK_SLOT_COUNT; q++) {
+            var btn = quickSlotBtns[q];
+            if (q < list.length) {
+                var jp = list[q];
+                var act = (appState.selectedPreset === jp.name);
+                var nm = jp.name;
+                var maxC = act ? 17 : 19;
+                if (nm.length > maxC) nm = nm.substring(0, maxC - 1) + "…";
+                btn.text = (act ? "★ " : "") + nm;
+                btn.helpTip = jp.name + "\n" + jp.cardW + "×" + jp.cardH + " -> " + jp.sheetW + "×" + jp.sheetH + " " + (jp.unit || "mm");
+            } else {
+                btn.text = L.slot_empty + (q + 1);
+                btn.helpTip = "";
+            }
+        }
+
+        isUpdatingPresetsDDL = true;
+        ddlPresets.removeAll();
+        var selIdx = 0;
+        for (var i = 0; i < list.length; i++) {
+            ddlPresets.add("item", (i + 1) + ". " + list[i].name);
+            if (list[i].name === appState.selectedPreset) selIdx = i;
+        }
+        if (list.length > 0) ddlPresets.selection = selIdx;
+        isUpdatingPresetsDDL = false;
+
+        btnUpdPreset.enabled = (list.length > 0);
+        btnPinPreset.enabled = (list.length > 1);
+        btnDelPreset.enabled = (list.length > 0);
+    }
+
+    function promptSaveNewPreset() {
+        var p = collectParams();
+        var schShort = ["N-Up", "Repeat", "CutStack"][p.schemeIdx] || "N-Up";
+        var defNm = p.cardW + "×" + p.cardH + " -> " + p.sheetW + "×" + p.sheetH + " (" + schShort + ")";
+        var entered = prompt(L.prompt_preset_name, defNm);
+        if (!entered) return;
+        var clean = entered.replace(/^\s+|\s+$/g, "");
+        if (!clean) return;
+
+        var snap = captureJobPreset(clean);
+        var found = -1;
+        for (var i = 0; i < appState.jobPresets.length; i++) {
+            if (appState.jobPresets[i].name === clean) { found = i; break; }
+        }
+        if (found >= 0) appState.jobPresets[found] = snap;
+        else appState.jobPresets.push(snap);
+        appState.selectedPreset = clean;
+        persistCurrentState();
+        refreshPresetsUI();
+    }
+
+    for (var qi = 0; qi < QUICK_SLOT_COUNT; qi++) {
+        (function (slotIdx) {
+            quickSlotBtns[slotIdx].onClick = function () {
+                if (appState.jobPresets && slotIdx < appState.jobPresets.length) {
+                    applyJobPreset(appState.jobPresets[slotIdx]);
+                } else {
+                    promptSaveNewPreset();
+                }
+            };
+        })(qi);
+    }
+
+    ddlPresets.onChange = function () {
+        if (isUpdatingPresetsDDL || !ddlPresets.selection) return;
+        var idx = ddlPresets.selection.index;
+        if (appState.jobPresets && idx >= 0 && idx < appState.jobPresets.length) {
+            applyJobPreset(appState.jobPresets[idx]);
+        }
+    };
+
+    btnSavePreset.onClick = promptSaveNewPreset;
+
+    btnUpdPreset.onClick = function () {
+        if (!ddlPresets.selection || !appState.jobPresets.length) return;
+        var idx = ddlPresets.selection.index;
+        var target = appState.jobPresets[idx];
+        if (!confirm(fmtLoc(L.confirm_preset_upd, target.name))) return;
+        appState.jobPresets[idx] = captureJobPreset(target.name);
+        appState.selectedPreset = target.name;
+        persistCurrentState();
+        refreshPresetsUI();
+    };
+
+    btnPinPreset.onClick = function () {
+        if (!ddlPresets.selection || appState.jobPresets.length <= 1) return;
+        var idx = ddlPresets.selection.index;
+        if (idx <= 0) return;
+        var item = appState.jobPresets.splice(idx, 1)[0];
+        appState.jobPresets.unshift(item);
+        appState.selectedPreset = item.name;
+        persistCurrentState();
+        refreshPresetsUI();
+    };
+
+    btnDelPreset.onClick = function () {
+        if (!ddlPresets.selection || !appState.jobPresets.length) return;
+        var idx = ddlPresets.selection.index;
+        var target = appState.jobPresets[idx];
+        if (!confirm(fmtLoc(L.confirm_preset_del, target.name))) return;
+        appState.jobPresets.splice(idx, 1);
+        appState.selectedPreset = appState.jobPresets.length ? appState.jobPresets[0].name : "";
+        persistCurrentState();
+        refreshPresetsUI();
+    };
+
+    // ------------------------------------------------------------------------
+    // 12. UNIT CONVERSION, LANGUAGE SWITCHING & BUTTON WIRING
+    // ------------------------------------------------------------------------
+    function convertEditValue(editCtrl, toInches, dec) {
+        var t = String(editCtrl.text || "").replace(/^\s+|\s+$/g, "");
+        if (!t || t.toLowerCase() === "auto" || t.toLowerCase() === "авто") return;
+        var v = parseNum(t, NaN);
+        if (isNaN(v)) return;
+        editCtrl.text = String(toInches ? mmToIn(v, dec) : inToMm(v, dec));
+    }
+
+    function switchUnits(nextUnit) {
+        if (nextUnit === currentUnit) return;
+        var toIn = (nextUnit === "in");
+        currentUnit = nextUnit;
+        convertEditValue(editCardW, toIn, toIn ? 3 : 1);
+        convertEditValue(editCardH, toIn, toIn ? 3 : 1);
+        convertEditValue(editSheetW, toIn, toIn ? 3 : 1);
+        convertEditValue(editSheetH, toIn, toIn ? 3 : 1);
+        convertEditValue(editInset, toIn, toIn ? 2 : 1);
+        convertEditValue(editGapX, toIn, toIn ? 2 : 1);
+        convertEditValue(editGapY, toIn, toIn ? 2 : 1);
+        convertEditValue(editMarginX, toIn, toIn ? 3 : 1);
+        convertEditValue(editMarginY, toIn, toIn ? 3 : 1);
+        convertEditValue(editBleed, toIn, toIn ? 2 : 1);
+        convertEditValue(editOffset, toIn, toIn ? 2 : 1);
+        convertEditValue(editMarkLen, toIn, toIn ? 2 : 1);
+        updateSizePresetButtonLabels();
+        refreshSourceInspection(false, false);
+        updateAllCalculations();
+    }
+
+    rdoMM.onClick = function () { switchUnits("mm"); };
+    rdoIN.onClick = function () { switchUnits("in"); };
+
+    function rebuildDropdownItems(ddl, itemsArr) {
+        var prev = ddl.selection ? ddl.selection.index : 0;
+        ddl.removeAll();
+        for (var i = 0; i < itemsArr.length; i++) ddl.add("item", itemsArr[i]);
+        ddl.selection = (prev >= 0 && prev < ddl.items.length) ? prev : 0;
+    }
+
+    function applyLanguage(langCode) {
+        currentLang = (langCode && LOC[langCode]) ? langCode : "en";
+        appState.lang = currentLang;
+        L = LOC[currentLang];
+
+        var prevLoc = null;
+        try { if (win.visible && win.location) prevLoc = [win.location[0], win.location[1]]; } catch (e) {}
+
+        win.text = L.title;
+        lblUnits.text = L.lbl_units;
+        lblLang.text = L.lbl_lang;
+        pnlPresets.text = L.pnl_presets;
+        lblPreset.text = L.lbl_preset;
+        btnSavePreset.text = L.btn_preset_save;
+        btnUpdPreset.text = L.btn_preset_upd;
+        btnPinPreset.text = L.btn_preset_pin;
+        btnDelPreset.helpTip = L.tip_preset_del;
+
+        pnlSource.text = L.pnl_source;
+        rdoSrcPdf.text = L.rdo_pdf;
+        rdoSrcFolder.text = L.rdo_folder;
+        btnCheckFiles.text = L.btn_check;
+        btnCheckFiles.helpTip = L.tip_check;
+        btnBrowseSource.text = (sourceMode === "folder") ? L.btn_browse_dir : L.btn_browse_pdf;
+        btnRescanSource.helpTip = L.tip_rescan;
+
+        pnlScheme.text = L.pnl_scheme;
+        lblScheme.text = L.lbl_scheme;
+        rebuildDropdownItems(ddlScheme, L.schemes);
+        lblSides.text = L.lbl_sides;
+        rebuildDropdownItems(ddlSides, L.sides);
+        chkRotBack180.text = L.chk_rot_back;
+        lblCopies.text = L.lbl_copies;
+        lblTotalItems.text = L.lbl_total_items;
+
+        pnlCard.text = L.pnl_card;
+        lblCardW.text = L.lbl_card_w;
+        lblCardH.text = L.lbl_card_h;
+        btnReadFromSrc.text = L.btn_from_src;
+        btnReadFromSrc.helpTip = L.tip_from_src;
+        lblPhotoPresets.text = L.lbl_photo_presets;
+        lblFit.text = L.lbl_fit;
+        rebuildDropdownItems(ddlFit, L.fits);
+        lblInset.text = L.lbl_inset;
+        lblAutoRot.text = L.lbl_autorot;
+        rebuildDropdownItems(ddlAutoRot, L.autorots);
+
+        pnlSheet.text = L.pnl_sheet;
+        lblSheetW.text = L.lbl_sheet_w;
+        lblSheetH.text = L.lbl_sheet_h;
+        chkAutoGrid.text = L.chk_auto_grid;
+        lblCols.text = L.lbl_cols;
+        lblRows.text = L.lbl_rows;
+        btnCalcAutoGrid.text = L.btn_auto_grid;
+        lblGaps.text = L.lbl_gaps;
+        lblMargins.text = L.lbl_margins;
+        btnCenterMargins.text = L.btn_center;
+        chkMarks.text = L.chk_marks;
+        lblBleed.text = L.lbl_bleed;
+        btnBleed2.helpTip = fmtLoc(L.tip_bleed_preset, "2");
+        btnBleed25.helpTip = fmtLoc(L.tip_bleed_preset, "2.5");
+        btnBleed3.helpTip = fmtLoc(L.tip_bleed_preset, "3");
+        lblOffset.text = L.lbl_offset;
+        lblMarkLen.text = L.lbl_mark_len;
+        lblMarkWt.text = L.lbl_mark_wt;
+        chkSlug.text = L.chk_slug;
+
+        lblTheme.text = L.lbl_theme;
+        rebuildDropdownItems(ddlTheme, L.themes);
+        btnFlipSheetPrev.text = L.btn_flip_sheet;
+        btnCancel.text = L.btn_cancel;
+        btnImpose.text = L.btn_impose;
+
+        refreshPresetsUI();
+        refreshSourceInspection(false, false);
+        updateAllCalculations();
+
+        if (win.visible) {
+            try { win.layout.layout(true); } catch (eL) {}
+            if (prevLoc) { try { win.location = prevLoc; } catch (eSL) {} }
+        }
+        persistCurrentState();
+    }
+
+    ddlLang.onChange = function () {
+        if (!ddlLang.selection) return;
+        var idx = ddlLang.selection.index;
+        if (idx >= 0 && idx < LANG_LIST.length) {
+            applyLanguage(LANG_LIST[idx].code);
+        }
+    };
+
+    for (var cbIdx = 0; cbIdx < 4; cbIdx++) {
+        (function (idx) {
+            cardPresetBtns[idx].onClick = function () {
+                var arr = (currentUnit === "in") ? CARD_PRESETS_IN : CARD_PRESETS_MM;
+                editCardW.text = arr[idx][0];
+                editCardH.text = arr[idx][1];
+                updateAllCalculations();
+            };
+            photoPresetBtns[idx].onClick = function () {
+                var isIn = (currentUnit === "in");
+                var pArr = isIn ? PHOTO_TRIM_IN : PHOTO_TRIM_MM;
+                var bl = Math.max(0, parseNum(editBleed.text, 0));
+                var dec = isIn ? 3 : 1;
+                var newW = parseFloat(fmtNum(pArr[idx][0] + bl * 2, dec));
+                var newH = parseFloat(fmtNum(pArr[idx][1] + bl * 2, dec));
+                editCardW.text = String(newW);
+                editCardH.text = String(newH);
+
+                // Ensure proportional scaling (Fill) instead of 100% raw scale
+                if (ddlFit.selection && ddlFit.selection.index === 3) {
+                    ddlFit.selection = 0;
+                }
+                // Ensure Auto-Rotate is active for mixed portrait/landscape photos
+                if (ddlAutoRot.selection && ddlAutoRot.selection.index === 2) {
+                    ddlAutoRot.selection = 0;
+                }
+                // Auto-orient print sheet for maximum photo yield per sheet when Auto-Grid is enabled!
+                if (chkAutoGrid.value) {
+                    var sW = parseNum(editSheetW.text, 0);
+                    var sH = parseNum(editSheetH.text, 0);
+                    var gX = parseNum(editGapX.text, 0);
+                    var gY = parseNum(editGapY.text, 0);
+                    var mSp = chkMarks.value ? (parseNum(editOffset.text, 0) + parseNum(editMarkLen.text, 0)) : 0;
+                    var fCur = calcAutoGridDimensions(sW, sH, newW, newH, gX, gY, mSp);
+                    var fRot = calcAutoGridDimensions(sH, sW, newW, newH, gX, gY, mSp);
+                    if (fRot.cols * fRot.rows > fCur.cols * fCur.rows) {
+                        var tmpS = editSheetW.text;
+                        editSheetW.text = editSheetH.text;
+                        editSheetH.text = tmpS;
+                    }
+                }
+                updateAllCalculations();
+            };
+            sheetPresetBtns[idx].onClick = function () {
+                var arr = (currentUnit === "in") ? SHEET_PRESETS_IN : SHEET_PRESETS_MM;
+                editSheetW.text = arr[idx][0];
+                editSheetH.text = arr[idx][1];
+                updateAllCalculations();
+            };
+        })(cbIdx);
+    }
+
+    btnSwapCard.onClick = function () {
+        var t = editCardW.text;
+        editCardW.text = editCardH.text;
+        editCardH.text = t;
+        updateAllCalculations();
+    };
+
+    function swapSheetOrientation() {
+        var t = editSheetW.text;
+        editSheetW.text = editSheetH.text;
+        editSheetH.text = t;
+        updateAllCalculations();
+    }
+    btnSwapSheet.onClick = swapSheetOrientation;
+    btnFlipSheetPrev.onClick = swapSheetOrientation;
+
+    btnCalcAutoGrid.onClick = function () {
+        var p = collectParams();
+        var fit1 = calcAutoGridDimensions(p.sheetW, p.sheetH, p.cardW, p.cardH, p.gapX, p.gapY, p.markSpace);
+        var fit2 = calcAutoGridDimensions(p.sheetH, p.sheetW, p.cardW, p.cardH, p.gapX, p.gapY, p.markSpace);
+        if (fit2.cols * fit2.rows > fit1.cols * fit1.rows) {
+            var tmp = editSheetW.text;
+            editSheetW.text = editSheetH.text;
+            editSheetH.text = tmp;
+            fit1 = fit2;
+        }
+        if (fit1.cols >= 1 && fit1.rows >= 1) {
+            editCols.text = String(fit1.cols);
+            editRows.text = String(fit1.rows);
+        }
+        updateAllCalculations();
+    };
+
+    function applyQuickBleedMM(mmVal) {
+        editBleed.text = (currentUnit === "in") ? String(mmToIn(mmVal, 3)) : String(mmVal);
+        updateAllCalculations();
+    }
+    btnBleed2.onClick  = function () { applyQuickBleedMM(2); };
+    btnBleed25.onClick = function () { applyQuickBleedMM(2.5); };
+    btnBleed3.onClick  = function () { applyQuickBleedMM(3); };
+
+    btnZeroGaps.onClick = function () {
+        editGapX.text = "0";
+        editGapY.text = "0";
+        updateAllCalculations();
+    };
+
+    btnCenterMargins.onClick = function () {
+        editMarginX.text = "Auto";
+        editMarginY.text = "Auto";
+        updateAllCalculations();
+    };
+
+    btnFirstFlat.onClick = function () { if (previewFlatIdx > 0) { previewFlatIdx = 0; updateAllCalculations(); } };
+    btnPrevFlat.onClick  = function () { if (previewFlatIdx > 0) { previewFlatIdx--; updateAllCalculations(); } };
+    btnNextFlat.onClick  = function () { if (currentPlan && previewFlatIdx < currentPlan.flats.length - 1) { previewFlatIdx++; updateAllCalculations(); } };
+    btnLastFlat.onClick  = function () { if (currentPlan && currentPlan.flats.length > 0) { previewFlatIdx = currentPlan.flats.length - 1; updateAllCalculations(); } };
+
+    var allInputs = [editCopies, editTotalItems, editCardW, editCardH, editInset, editSheetW, editSheetH, editCols, editRows, editGapX, editGapY, editMarginX, editMarginY, editBleed, editOffset, editMarkLen, editMarkWt];
+    for (var ai = 0; ai < allInputs.length; ai++) {
+        allInputs[ai].onChange = updateAllCalculations;
+        allInputs[ai].onChanging = updateAllCalculations;
+    }
+
+    var allToggles = [chkRotBack180, chkAutoGrid, chkMarks, chkSlug];
+    for (var ti = 0; ti < allToggles.length; ti++) {
+        allToggles[ti].onClick = updateAllCalculations;
+    }
+
+    ddlScheme.onChange = function () { previewFlatIdx = 0; updateAllCalculations(); };
+    ddlSides.onChange  = function () { previewFlatIdx = 0; updateAllCalculations(); };
+    ddlFit.onChange    = updateAllCalculations;
+    ddlAutoRot.onChange = function () { refreshSourceInspection(false, false); };
+    ddlTheme.onChange  = function () { updateAllCalculations(); persistCurrentState(); };
+
+    function persistCurrentState() {
+        var p = collectParams();
+        appState.lang = currentLang;
+        appState.lastSettings = {
+            unit: p.unit,
+            sourceMode: sourceMode,
+            pdfPath: currentPdfFile ? currentPdfFile.fsName : lastRememberedPdfPath,
+            folderPath: currentFolder ? currentFolder.fsName : lastRememberedFolderPath,
+            schemeIdx: p.schemeIdx,
+            sidesIdx: p.sidesIdx,
+            rotBack180: p.rotBack180,
+            copies: p.copies,
+            totalItems: p.totalItems,
+            cardW: p.cardW,
+            cardH: p.cardH,
+            fitIdx: p.fitIdx,
+            inset: p.inset,
+            autoRotIdx: p.autoRotIdx,
+            sheetW: p.sheetW,
+            sheetH: p.sheetH,
+            autoGrid: p.autoGrid,
+            cols: p.cols,
+            rows: p.rows,
+            gapX: p.gapX,
+            gapY: p.gapY,
+            marginX: p.marginX,
+            marginY: p.marginY,
+            drawMarks: p.drawMarks,
+            bleed: p.bleed,
+            offset: p.offset,
+            markLen: p.markLen,
+            markWeight: p.markWeight,
+            drawSlug: p.drawSlug,
+            themeIdx: p.themeIdx
+        };
+        saveAppState(appState);
+    }
+
+    // Validate everything cleanly on "IMPOSE" click before closing dialog
+    btnImpose.onClick = function () {
+        if (sourceMode === "pdf") {
+            if (!currentPdfFile || !currentPdfFile.exists) {
+                btnBrowseSource.onClick();
+                if (!currentPdfFile || !currentPdfFile.exists) return;
+            }
+        } else {
+            if (!currentFolder || !currentFolder.exists) {
+                btnBrowseSource.onClick();
+                if (!currentFolder || !currentFolder.exists) return;
+            }
+            if (!sourceState.deepChecked) {
+                refreshSourceInspection(false, true);
+            }
+            if (sourceState.items.length === 0) {
+                alert(L.err_no_valid_dir);
+                return;
+            }
+            if (sourceState.brokenFiles.length > 0 || sourceState.mismatchedFiles.length > 0) {
+                var warnLines = [];
+                if (sourceState.brokenFiles.length > 0) {
+                    warnLines.push(fmtLoc(L.warn_impose_broken, sourceState.brokenFiles.length, sourceState.brokenFiles.slice(0, 5).join(", ")));
+                }
+                if (sourceState.mismatchedFiles.length > 0) {
+                    warnLines.push(fmtLoc(L.warn_impose_mismatch, sourceState.mismatchedFiles.length, sourceState.mismatchedFiles.slice(0, 5).join(", ")));
+                }
+                warnLines.push(L.confirm_impose_scale);
+                if (!confirm(warnLines.join("\n\n"))) return;
+            }
+        }
+
+        if (sourceState.items.length === 0) {
+            alert(L.err_no_pages);
+            return;
+        }
+
+        var p = collectParams();
+        var plan = buildImpositionPlan(sourceState.items, {
+            totalLimit: p.totalItems,
+            copies: p.copies,
+            schemeIdx: p.schemeIdx,
+            sidesIdx: p.sidesIdx,
+            cols: p.cols,
+            rows: p.rows
+        });
+        var pf = runPreflightCheck(p, plan);
+
+        if (!pf.ok) {
+            alert(L.err_geom_prefix + pf.errors.join("\n• "), L.title_preflight_err);
+            return;
+        }
+
+        if (pf.warnings.length > 0) {
+            var proceedW = confirm(L.confirm_warn_prefix + pf.warnings.join("\n• ") + L.confirm_warn_suffix);
+            if (!proceedW) return;
+        }
+
+        persistCurrentState();
+        win.close(1);
+    };
+
+    // Initial UI Render
+    updateSizePresetButtonLabels();
+    refreshPresetsUI();
+    refreshSourceInspection(false, false);
+    updateAllCalculations();
+
+    if (win.show() === 1) {
+        var finalParams = collectParams();
+        var finalPlan = buildImpositionPlan(sourceState.items, {
+            totalLimit: finalParams.totalItems,
+            copies: finalParams.copies,
+            schemeIdx: finalParams.schemeIdx,
+            sidesIdx: finalParams.sidesIdx,
+            cols: finalParams.cols,
+            rows: finalParams.rows
+        });
+        executeFastImposition(finalPlan, finalParams);
+    }
+})();

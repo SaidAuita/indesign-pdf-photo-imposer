@@ -1,85 +1,100 @@
-# PDF Imposition Scripts for Adobe InDesign (v7.0)
+# PDF & Photo Imposer for Adobe InDesign (`v8.08`)
 
-A suite of highly optimized scripts for digital press layout, pagination, and imposition in Adobe InDesign.
+> **Fast, lightweight, all-in-one PDF & Batch Photo Folder Imposition script (`PDF_Imposition.jsx`) for Adobe InDesign** — featuring **Live Vector Preview**, **Multi-Size 2-Stage Guillotine Through-Cut Packing**, **8 Standard Photo Formats (+Bleed)**, **EXIF-Safe Auto-Rotation**, **Dual-Calendar Date Filter**, **Lossless WhatsApp JPEG Repair**, **Step & Repeat / Cut & Stack / Duplex `4+4`**, **Pre-Flight Checker**, and **10-Language UI**.
 
-![PDF Imposition v7.0](images/PDF_Imposition_v7.png)
+[![GitHub release](https://img.shields.io/github/v/release/SaidAuita/indesign-pdf-photo-imposer?style=flat-square&color=2ea44f)](https://github.com/SaidAuita/indesign-pdf-photo-imposer/releases)
+[![Adobe InDesign](https://img.shields.io/badge/Adobe%20InDesign-CC%202020%E2%80%932026-ff3366?style=flat-square)](https://ph-cu-s.com/tools/adobe-indesign-pdf-imposition)
+[![License](https://img.shields.io/badge/License-Open%20Source-blue?style=flat-square)](https://github.com/SaidAuita/indesign-pdf-photo-imposer)
 
-## Available Versions
-
-* **[PDF_Imposition_auto_v7.jsx](PDF_Imposition_auto_v7.jsx)** — Automatic PDF page count detection using a logarithmic binary search engine. Best for multi-page documents where you want exact automatic page detection.
-* **[PDF_Imposition_v7.jsx](PDF_Imposition_v7.jsx)** — Fast manual page count entry (instant launch without initial PDF scanning).
-* **[PDF_Imposition_folder_v7.jsx](PDF_Imposition_folder_v7.jsx)** — Batch folder imposition for individual single-page PDF files. Features integrated in-dialog folder selection, last-folder memory, "Browse..." & "Rescan" controls, and natural alphanumeric file ordering.
+[🇷🇺 Читать описание на русском языке](#-описание-на-русском-языке-v808)
 
 ---
 
-## Key Features in v7.0
+## 📸 Interface & Real InDesign Output
 
-### 1. Batch Folder Imposition (`PDF_Imposition_folder_v7.jsx`)
-* **In-Dialog Folder Manager**: Direct folder selection inside the script interface without blocking modal dialogs.
-* **Persistent Last-Folder Memory**: Remembers your working folder between sessions and loads it automatically on startup.
-* **Smart "Browse..." Navigation**: Folder picker opens directly in the last used directory instead of resetting to the root drives list.
-* **Instant "Rescan" Button**: Easily re-indexes the selected folder with one click after adding or removing files.
-* **Natural Alphanumeric Sorting**: Accurately orders files numerically (e.g. `1.pdf`, `2.pdf`, `10.pdf`, `20.pdf`).
-* **Automatic Dimension & Quantity Detection**: Measures dimensions from the first file and sets the total file count automatically.
+### 1. Unified Dashboard with Live Vector Preview & Guillotine Cut Guides
+![PDF & Photo Imposer v8.08 Interface](images/PDF_Photo_Imposer_01.png)
+*Live vector sheet preview showing mixed photo formats (`100×150` + `130×180`), red straight-line guillotine through-cut guides, auto-rotate `↻` indicators, print sheet count badge, 8 one-click photo formats, and 10-language selector.*
 
-### 2. Fit with Inset (Вписать с отступом)
-* **Proportional Inner Fit**: Enables shrinking full-bleed artwork proportionally into a safe inner margin (default 5 mm / 0.2 in) while preserving outer crop and bleed bounds.
-* **Live Trim Calculation**: Real-time margin preview calculation `Margin - Bleed = Clean margin` (e.g. `[5] 5 - 3 = 2 mm`) showing exact remaining safe margin after guillotine cutting.
+### 2. Batch Photo Grid (`100×150 mm + 2 mm bleed`) with Auto-Rotation & Proportional Fill
+![Batch Photo Grid Output in Adobe InDesign](images/PDF_Photo_Imposer_02.png)
+*Ready-to-print sheet generated directly in Adobe InDesign: mixed portrait/landscape camera photos automatically rotated (`±90°` EXIF-safe) and proportionally fitted with bleed, crop marks, and registration info slug.*
 
-### 3. Spacings & Gaps (Распорки Gap X / Gap Y)
-* **Independent Gaps**: Dedicated horizontal and vertical spacing inputs between adjacent items in the grid.
-* **One-Click Reset**: Quick `0 / 0` reset button to clear spacing immediately for standard step-and-repeat layouts.
-
-### 4. Professional Cut & Stack Crop Marks
-* **Double-Tick Inner Marks**: Automatically generates single crop marks for shared edges and dual-tick marks when gap spacing is present.
-* **Customizable Marks**: Configurable mark length, thickness, and bleed offset.
-
-### 5. Multi-Unit Support (Metric & Imperial)
-* **Millimeters (mm) & Inches (in)**: Configurable startup defaults (using `UNIT_DEFAULT = "mm"` or `"in"`).
-* **Independent Layout & Sheet Presets**:
-  * **Metric (mm)** presets: Layouts (`216x303`, `152x214`, `150x110`, `110x75`), Sheets (`320x470` SRA3 V, `230x320` SRA3 H, `210x297` A4 V, `297x210` A4 H).
-  * **Imperial (inches)** US standard presets: Layouts (`8.5x11` Letter, `5.5x8.5` Half Letter, `4x6` Postcard, `3.5x2` Business Card), Sheets (`13x19` Tabloid Extra, `12x18` Digital Press, `11x17` Tabloid, `8.5x11` Letter).
-* **Preset switching**: Seamlessly switches preset dimensions, textboxes, and labels between Metric and Imperial values.
-* **Smart Rounding**: Layout and sheet values convert and round to 3 decimal places in inches, while crop marks and bleed parameters round to clean, standard single-decimal metrics (e.g. `2mm` is rounded cleanly to `0.1 in`).
-
-### 6. High-Performance Page Detection (`PDF_Imposition_auto_v7.jsx`)
-* Instant automatic page count detection using a logarithmic binary search engine:
-
-  | PDF Pages | Standard Linear Search | Binary Search (Auto v7.0) |
-  | --------- | ---------------------- | ------------------------- |
-  | 16        | 17 checks              | 10 checks                 |
-  | 100       | 101 checks             | 14 checks                 |
-  | 500       | 501 checks             | 18 checks                 |
-  | 1000      | 1001 checks            | 20 checks                 |
-  | 10000     | 10001 checks           | 26 checks                 |
+### 3. Mixed Multi-Size Sheet with 2-Stage Guillotine Through-Cuts (`100×150` + `130×180`)
+![Guillotine Multi-Size Imposition in Adobe InDesign](images/PDF_Photo_Imposer_03.png)
+*Mixed photo sizes automatically grouped into clean horizontal/vertical strips so every first-stage guillotine cut goes straight from edge to edge without crossing any adjacent photo, with safe non-overlapping crop marks.*
 
 ---
 
-## 🇷🇺 Описание на русском языке (Russian)
+## ✨ Key Features
 
-Комплект скриптов для спуска полос и раскладки PDF-документов в Adobe InDesign.
+### 1. Multi-Size Batch Imposition & 2-Stage Guillotine Cutting
+Print mixed orders from a single folder or size-named subfolders (e.g., `100×150/`, `150×200/`, `200×300/`) in one pass:
+* **Automatic Format Detection**: Reads target print size from **subfolder names** (`100x150/`, `13x18/`, `15x15/`), **filenames** (`IMG_01_100x150.jpg`, `photo_15x20cm.jpg`), or **DPI / PDF physical metadata** (automatically adding `2 × Bleed` to trim sizes without double-bleeding print-ready PDFs).
+* **Mode 2 — Separate Sheets per Size Group**: Groups images by format and generates optimal uniform grids for each group.
+* **Mode 3 — Combined Guillotine Sheets (2-Stage Through-Cut)**: Packs full high-density sheets cleanly and combines remainders & small batches onto shared sheets using **strict edge-to-edge straight guillotine cuts** (horizontal strips or vertical columns), with red cut-line preview and safe crop marks that never cross neighboring prints.
 
-### Доступные версии скрипта:
-1. **`PDF_Imposition_auto_v7.jsx`** — автоматический логарифмический подсчет количества страниц в многостраничном PDF.
-2. **`PDF_Imposition_v7.jsx`** — ручной ввод количества страниц для мгновенного запуска без предварительного сканирования.
-3. **`PDF_Imposition_folder_v7.jsx`** — спуск полос из папки с отдельными одностраничными PDF-файлами (с запоминанием последней папки, кнопками «Обзор...» и «Обновить», а также натуральной числовой сортировкой).
+### 2. Built for Fast Photo Lab & Digital Press Production
+* **8 Popular Photo Formats in 1 Click**: `9×12` (`90×120`), `10×15` (`100×150`), `13×18` (`130×180`), `15×15` (`150×150`), `15×20` (`150×200`), `20×30` (`200×300`), `30×30` (`300×300`), `30×40` (`300×400` mm — plus imperial inch equivalents) with automatic **`+ 2 × Bleed`** calculation and 1-click bleed presets (`2`, `2.5`, `3` mm).
+* **EXIF-Safe Auto-Rotation (`±90°`) & Proportional Scaling**: Rotates mismatched portrait/landscape photos around `CENTER_ANCHOR` without breaking smartphone EXIF orientation, then applies proportional `Fill`, `Fit`, `Inset`, or `100%` scaling.
+* **Ultra-Fast Binary JPEG/EXIF/PNG Scanner**: Reads pixel dimensions, DPI, EXIF Orientation (`1..8`), and EXIF Capture Date directly from file headers (~0.1 ms/file, zero hidden InDesign documents).
+* **Automatic Lossless WhatsApp JPEG Repair**: Transparently fixes progressive JPEGs from WhatsApp/messengers that trigger InDesign `Error 54 / 7181: Unable to read JPEG` by stripping illegal empty 2-byte `DHT`/`DQT` markers into a temporary cache without recompressing pixels or touching source files.
 
-### Основные возможности:
-* **Спуск из папки с PDF**: выбор папки прямо в окне скрипта, сохранение пути к последней рабочей папке, запуск диалога в текущей папке, кнопка повторного сканирования и автоподсчет количества файлов.
-* **Вписать с отступом (Fit with Inset)**: пропорциональное уменьшение макета под безопасное поле с сохранением внешних вылетов под обрез и живой калькуляцией чистого отступа `(Отступ - Вылеты = Чистый отступ)`.
-* **Горизонтальные и вертикальные распорки (Gap X / Gap Y)**: настраиваемые промежутки между элементами на печатном листе с кнопкой сброса `0 / 0`.
-* **Метки реза для порезки стопой**: автоматическая генерация одинарных и двойных меток при наличии зазоров.
-* **Поддержка миллиметров и дюймов**: раздельные пресеты для метрической и дюймовой систем.
+### 3. Direct PDF & Folder Source + Recursive Subfolders + Visual Date Filter
+* **Single PDF or Mixed Folder**: Switch between a multi-page PDF (with logarithmic `O(log N)` binary page count detection) and a folder of `.pdf`, `.jpg`, `.jpeg`, `.png`, `.tif`, `.tiff`, `.psd`, `.ai`, `.eps`, `.bmp`, `.webp` files.
+* **Manual Path Paste (`Ctrl+V`) & Subfolders (up to 3 levels)**: Paste any path directly into the source field (quotes stripped automatically) and optionally include nested subfolders up to 3 levels deep.
+* **Interactive Dual-Calendar Date Range Filter (`From / To`)**: Filter photos by **EXIF capture date**, **file creation date**, or **modification date** using quick 1-click periods (`7d`, `1m`, `2m`, `3m`, `6m`, `1y`, `This Month`, `Folder Span`), emerald day indicators showing days with files, and a compact 12-year sliding year selector.
+
+### 4. Layout Schemes, Duplex (`4+0 / 4+4`), Pre-Flight & 10 Languages
+* **3 Layout Schemes**:
+  1. **Sequential N-Up (`1, 2, 3, 4...`)**
+  2. **Sets — Step & Repeat** (accelerated 10× via `frame.duplicate()`)
+  3. **Sets — Cut & Stack** (no-collate stack order for guillotine cutting)
+* **Duplex Modes**: `4+0 Simplex`, `4+4 Front/Back Pairs (1-2, 3-4...)`, and `4+4 Common Back (last page/file)` with automatic back-side horizontal mirroring and optional `180°` back rotation around exact sheet center.
+* **Live Sheet Counter & Pre-Flight Validation**: Real-time physical sheet count in Panel 2 and on the `► IMPOSE TO SHEET (N sh.)` button, consolidated single confirmation dialog before large batches (`> 100` items), and `✓ Check Files` folder integrity scan.
+* **1-Click Job Presets & 10-Language UI**: 4 quick preset slots (`PDF_Imposition_presets.json`) that auto-translate across all 10 built-in languages: **English, Русский, Deutsch, Français, Español, Italiano, Português, Polski, 中文 (简体), 日本語**.
 
 ---
 
-## Installation
+## 🛠 Installation
 
-1. Download the latest release `.zip` archive.
-2. In Adobe InDesign, open the **Scripts Panel** (`Window` → `Utilities` → `Scripts`).
-3. Right-click the **User** folder and choose **Reveal in Explorer** (Windows) or **Reveal in Finder** (macOS).
-4. Place the `.jsx` files into the folder.
-5. Double-click any script to run.
+1. Download **`PDF_Imposition.jsx`** from the [Latest Release](https://github.com/SaidAuita/indesign-pdf-photo-imposer/releases) (or clone this repository).
+2. Copy `PDF_Imposition.jsx` into your Adobe InDesign **Scripts Panel** folder:
+   * **Windows**: `%APPDATA%\Adobe\InDesign\Version <Ver>\<Locale>\Scripts\Scripts Panel\PDF_Imposition\`
+   * **macOS**: `~/Library/Preferences/Adobe InDesign/Version <Ver>/<Locale>/Scripts/Scripts Panel/PDF_Imposition/`
+3. In Adobe InDesign, open **Window → Utilities → Scripts**, expand **User → PDF_Imposition**, and double-click **`PDF_Imposition.jsx`**.
+
+---
+
+## 🇷🇺 Описание на русском языке (`v8.08`)
+
+**PDF & Photo Imposer (`PDF_Imposition.jsx` v8.08)** — быстрый универсальный скрипт спуска полос и пакетной печати фотографий для **Adobe InDesign**. Проще и оперативнее в настройке, чем тяжёлые системы спуска брошюр, но оснащён **живым векторным превью**, **мультиразмерной раскладкой под гильотину**, **8 фотоформатами (+вылеты)**, **фильтром по датам с EXIF-календарём**, **автолечением JPEG из WhatsApp** и **интерфейсом на 10 языках**.
+
+### Ключевые возможности v8.08
+
+1. **Мультиразмерный спуск одной папки или подпапок с учётом гильотинного реза**:
+   * Можно положить в одну папку (или разложить по подпапкам `100×150/`, `150×200/`, `200×300/`) разноразмерные фотографии — скрипт сам определит нужный формат по **имени подпапки**, **имени файла** (`IMG_01_100x150.jpg`, `15х20см`) или **метаданным DPI / PDF** (аккуратно добавив `2 × Вылет` к чистому обрезному размеру).
+   * **Режим 2 — Отдельные листы по группам**: автоматически группирует фото по размерам и собирает оптимальные чистые сетки для каждой группы.
+   * **Режим 3 — Сборный лист под гильотину (2-этапный сквозной рез)**: полные листы кладёт чистой сеткой, а остатки и малотиражные размеры объединяет на общие листы **строго сквозными полосами или колонками от края до края листа** — режется одним прямым резом на гильотине без задевания соседних снимков. Красные направляющие реза видны прямо на превью.
+2. **Пакетная печать фотографий в 1 клик**:
+   * **8 популярных фотоформатов**: `9×12`, `10×15`, `13×18`, `15×15`, `15×20`, `20×30`, `30×30`, `30×40 см` с автоматическим прибавлением `2 × Вылет` + быстрые кнопки вылетов `2 / 2.5 / 3 мм`.
+   * **EXIF-безопасный автоповорот (`±90°`)** несовпадающих по ориентации снимков вокруг центра кадра без потери смартфонного EXIF-поворота и строго пропорциональное вписывание (*Fill*, *Fit*, *Inset*, *100%*).
+   * **Сверхбыстрый бинарный сканер JPEG/EXIF/PNG** (~0.1 мс на фото, без создания скрытых документов) и **автоматическое lossless-лечение JPEG из WhatsApp** (устраняет ошибку InDesign `Error 54: Unable to read JPEG` без пережатия пикселей и без изменения исходников клиента).
+3. **Удобный источник, подпапки до 3 уровня и визуальный фильтр по датам**:
+   * Мгновенный запуск без сканирования прошлой папки, переключение **Один PDF ↔ Папка** (`PDF, JPG, PNG, TIF, PSD, AI, EPS, BMP, WEBP`), ручная вставка пути через `Ctrl+V` и опциональный обход подпапок (`+ Подпапки (3 ур.)`).
+   * **Фильтр отбора по датам (`С / По`)** с двумя интерактивными календарями, зелёными точками под днями с реальными файлами, быстрыми периодами (`7 дн.`, `1 мес.`, `2 мес.`, `3 мес.`, `6 мес.`, `1 год`, `Этот мес.`, `Даты папки`), компактным 12-летним списком годов и выбором источника даты (*EXIF съёмки*, *Дата создания*, *Дата изменения*).
+4. **3 схемы раскладки, двусторонняя печать `4+0 / 4+4`, Pre-Flight и 10 языков**:
+   * **Постранично (`N-Up`)**, **Комплектами (`Step & Repeat` с ускорением `frame.duplicate()`)** и **Сквозная стопа (`Cut & Stack`)**.
+   * Режимы `4+0`, `4+4 (Пары 1-2, 3-4...)` и `4+4 (Общий оборот)` с зеркалированием колонок оборота и поворотом оборота `180°`.
+   * Наглядный расчёт количества печатных листов в панели схемы и на кнопке **`► СПУСТИТЬ НА ЛИСТ (N л.)`**, единое сводное предупреждение перед крупным спуском (`> 100` полос), 4 слота пресетов в 1 клик и полная локализация на 10 языков.
+
+### Установка (RU)
+
+1. Скачайте **`PDF_Imposition.jsx`** со страницы [Releases](https://github.com/SaidAuita/indesign-pdf-photo-imposer/releases).
+2. Поместите файл в папку пользовательских скриптов Adobe InDesign:
+   * **Windows**: `C:\Users\<Имя>\AppData\Roaming\Adobe\InDesign\Version <Версия>\<Локаль>\Scripts\Scripts Panel\PDF_Imposition\`
+   * **macOS**: `/Users/<Имя>/Library/Preferences/Adobe InDesign/Version <Версия>/<Локаль>/Scripts/Scripts Panel/PDF_Imposition/`
+3. В InDesign откройте **Окно → Утилиты → Скрипты** и дважды кликните `PDF_Imposition.jsx`.
 
 ---
 
@@ -87,6 +102,7 @@ A suite of highly optimized scripts for digital press layout, pagination, and im
 
 Developed by **Said Auita**.
 
-* **GitHub Repository**: [github.com/SaidAuita/adobe-indesign-pdf-imposition](https://github.com/SaidAuita/adobe-indesign-pdf-imposition)
+* **GitHub Repository**: [github.com/SaidAuita/indesign-pdf-photo-imposer](https://github.com/SaidAuita/indesign-pdf-photo-imposer)
+* **Tool Page (EN / RU)**: [ph-cu-s.com/tools/adobe-indesign-pdf-imposition](https://ph-cu-s.com/tools/adobe-indesign-pdf-imposition) | [ph-cu-s.com/ru/tools/adobe-indesign-pdf-imposition](https://ph-cu-s.com/ru/tools/adobe-indesign-pdf-imposition)
 * **Free Graphic Arts Scripts & Tools**: [ph-cu-s.com/tools](https://ph-cu-s.com/tools)
 * **Photoshop ↔ ComfyUI Plugin**: [ph-cu-s.com](https://ph-cu-s.com)
