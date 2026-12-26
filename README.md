@@ -1,6 +1,6 @@
 # PDF & Photo Imposer for Adobe InDesign (`v8.08`)
 
-> **Fast, lightweight, all-in-one PDF & Batch Photo Folder Imposition script (`PDF_Imposition.jsx`) for Adobe InDesign** — featuring **Live Vector Preview**, **Multi-Size 2-Stage Guillotine Through-Cut Packing**, **8 Standard Photo Formats (+Bleed)**, **EXIF-Safe Auto-Rotation**, **Dual-Calendar Date Filter**, **Lossless WhatsApp JPEG Repair**, **Step & Repeat / Cut & Stack / Duplex `4+4`**, **Pre-Flight Checker**, and **10-Language UI**.
+> **Fast, lightweight, all-in-one PDF & Batch Photo Folder Imposition script (`PDF_Photo_Imposer.jsx`) for Adobe InDesign** — featuring **Live Vector Preview**, **Multi-Size 2-Stage Guillotine Through-Cut Packing**, **8 Standard Photo Formats (+Bleed)**, **EXIF-Safe Auto-Rotation**, **Dual-Calendar Date Filter**, **Lossless WhatsApp JPEG Repair**, **Step & Repeat / Cut & Stack / Duplex `4+4`**, **Pre-Flight Checker**, and **10-Language UI**.
 
 [![GitHub release](https://img.shields.io/github/v/release/SaidAuita/indesign-pdf-photo-imposer?style=flat-square&color=2ea44f)](https://github.com/SaidAuita/indesign-pdf-photo-imposer/releases)
 [![Adobe InDesign](https://img.shields.io/badge/Adobe%20InDesign-CC%202020%E2%80%932026-ff3366?style=flat-square)](https://ph-cu-s.com/tools/adobe-indesign-pdf-imposition)
@@ -58,17 +58,17 @@ Print mixed orders from a single folder or size-named subfolders (e.g., `100×15
 
 ## 🛠 Installation
 
-1. Download **`PDF_Imposition.jsx`** from the [Latest Release](https://github.com/SaidAuita/indesign-pdf-photo-imposer/releases) (or clone this repository).
-2. Copy `PDF_Imposition.jsx` into your Adobe InDesign **Scripts Panel** folder:
+1. Download **`PDF_Photo_Imposer.jsx`** from the [Latest Release](https://github.com/SaidAuita/indesign-pdf-photo-imposer/releases) (or clone this repository).
+2. Copy `PDF_Photo_Imposer.jsx` into your Adobe InDesign **Scripts Panel** folder:
    * **Windows**: `%APPDATA%\Adobe\InDesign\Version <Ver>\<Locale>\Scripts\Scripts Panel\PDF_Imposition\`
    * **macOS**: `~/Library/Preferences/Adobe InDesign/Version <Ver>/<Locale>/Scripts/Scripts Panel/PDF_Imposition/`
-3. In Adobe InDesign, open **Window → Utilities → Scripts**, expand **User → PDF_Imposition**, and double-click **`PDF_Imposition.jsx`**.
+3. In Adobe InDesign, open **Window → Utilities → Scripts**, expand **User → PDF_Imposition**, and double-click **`PDF_Photo_Imposer.jsx`**.
 
 ---
 
 ## 🇷🇺 Описание на русском языке (`v8.08`)
 
-**PDF & Photo Imposer (`PDF_Imposition.jsx` v8.08)** — быстрый универсальный скрипт спуска полос и пакетной печати фотографий для **Adobe InDesign**. Проще и оперативнее в настройке, чем тяжёлые системы спуска брошюр, но оснащён **живым векторным превью**, **мультиразмерной раскладкой под гильотину**, **8 фотоформатами (+вылеты)**, **фильтром по датам с EXIF-календарём**, **автолечением JPEG из WhatsApp** и **интерфейсом на 10 языках**.
+**PDF & Photo Imposer (`PDF_Photo_Imposer.jsx` v8.08)** — быстрый универсальный скрипт спуска полос и пакетной печати фотографий для **Adobe InDesign**. Проще и оперативнее в настройке, чем тяжёлые системы спуска брошюр, но оснащён **живым векторным превью**, **мультиразмерной раскладкой под гильотину**, **8 фотоформатами (+вылеты)**, **фильтром по датам с EXIF-календарём**, **автолечением JPEG из WhatsApp** и **интерфейсом на 10 языках**.
 
 ### Ключевые возможности v8.08
 
@@ -90,11 +90,11 @@ Print mixed orders from a single folder or size-named subfolders (e.g., `100×15
 
 ### Установка (RU)
 
-1. Скачайте **`PDF_Imposition.jsx`** со страницы [Releases](https://github.com/SaidAuita/indesign-pdf-photo-imposer/releases).
+1. Скачайте **`PDF_Photo_Imposer.jsx`** со страницы [Releases](https://github.com/SaidAuita/indesign-pdf-photo-imposer/releases).
 2. Поместите файл в папку пользовательских скриптов Adobe InDesign:
    * **Windows**: `C:\Users\<Имя>\AppData\Roaming\Adobe\InDesign\Version <Версия>\<Локаль>\Scripts\Scripts Panel\PDF_Imposition\`
    * **macOS**: `/Users/<Имя>/Library/Preferences/Adobe InDesign/Version <Версия>/<Локаль>/Scripts/Scripts Panel/PDF_Imposition/`
-3. В InDesign откройте **Окно → Утилиты → Скрипты** и дважды кликните `PDF_Imposition.jsx`.
+3. В InDesign откройте **Окно → Утилиты → Скрипты** и дважды кликните `PDF_Photo_Imposer.jsx`.
 
 ---
 

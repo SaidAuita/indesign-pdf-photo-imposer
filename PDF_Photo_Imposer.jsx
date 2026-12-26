@@ -1,8 +1,8 @@
 #target indesign
 // ============================================================================
-// PDF_Imposition.jsx — Fast PDF & Folder (PDF + Raster Images) Imposition
+// PDF_Photo_Imposer.jsx — Fast PDF & Batch Photo Folder Imposition for InDesign
 // Version: v8.08
-// Author: Said Auita (https://github.com/SaidAuita/adobe-indesign-pdf-imposition)
+// Author: Said Auita (https://github.com/SaidAuita/indesign-pdf-photo-imposer)
 // More Tools: https://ph-cu-s.com/tools
 // ============================================================================
 
