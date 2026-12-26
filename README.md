@@ -106,3 +106,37 @@ Developed by **Said Auita**.
 * **Tool Page (EN / RU)**: [ph-cu-s.com/tools/adobe-indesign-pdf-imposition](https://ph-cu-s.com/tools/adobe-indesign-pdf-imposition) | [ph-cu-s.com/ru/tools/adobe-indesign-pdf-imposition](https://ph-cu-s.com/ru/tools/adobe-indesign-pdf-imposition)
 * **Free Graphic Arts Scripts & Tools**: [ph-cu-s.com/tools](https://ph-cu-s.com/tools)
 * **Photoshop ↔ ComfyUI Plugin**: [ph-cu-s.com](https://ph-cu-s.com)
+
+---
+
+## 🛠️ Мои проекты
+
+**[QuickImpose-InDesign](https://github.com/SaidAuita/QuickImpose-InDesign)**
+* Профессиональный скрипт для автоматизации спуска полос в Adobe InDesign.
+
+**[ComfyUI Photoshop Plugin (PH-CU-S)](https://github.com/SaidAuita/ComfyUI_PH-CU-S)**
+* Мощный плагин для Photoshop на базе ComfyUI, обеспечивающий прямую интеграцию с локальными генеративными моделями.
+
+
+### 💎 QR код с логотипом произвольной формы
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <a href="https://ph-cu-s.com/ru/ai-code-pro">
+        <img src="images/ai_code_pro_ru.png" width="130" alt="AI Code PRO - QR код с логотипом произвольной формы" /><br/>
+        <b>AI Code PRO</b>
+      </a><br/>
+      <sub>Генератор векторных штрихкодов (18 стандартов) и дизайнерских QR-кодов для <b>Adobe Illustrator</b></sub><br/><br/>
+      <a href="https://ph-cu-s.com/ru/ai-code-pro"><img src="https://img.shields.io/badge/PRO-Расширение%20Illustrator-orange.svg" alt="AI Code PRO" /></a>
+    </td>
+    <td align="center" width="50%">
+      <a href="https://ph-cu-s.com/ru/id-code-pro">
+        <img src="images/id_code_pro_ru.png" width="130" alt="ID Code PRO - QR код с логотипом произвольной формы" /><br/>
+        <b>ID Code PRO</b>
+      </a><br/>
+      <sub>Генератор векторных штрихкодов (18 стандартов) и дизайнерских QR-кодов для <b>Adobe InDesign</b></sub><br/><br/>
+      <a href="https://ph-cu-s.com/ru/id-code-pro"><img src="https://img.shields.io/badge/PRO-Расширение%20InDesign-purple.svg" alt="ID Code PRO" /></a>
+    </td>
+  </tr>
+</table>
