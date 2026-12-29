@@ -1,17 +1,18 @@
-# PDF & Photo Imposer for Adobe InDesign (`v8.12`)
+# PDF & Photo Imposer for Adobe InDesign (`v8.13`)
 
-> **Fast, lightweight, all-in-one PDF & Batch Photo Folder Imposition script (`PDF_Photo_Imposer.jsx`) for Adobe InDesign** — featuring **Live Vector Preview**, **Ultra-Fast Hybrid `O(1)` PDF Page Counting** (500-page PDF verified in just 3 probes), **Auto `face`/`back` Duplex Subfolder Pairing**, **Multi-Size 2-Stage Guillotine Through-Cut Packing**, **8 Standard Photo Formats (+Bleed)**, **EXIF-Safe Auto-Rotation**, **Dual-Calendar Date Filter**, **Lossless WhatsApp JPEG Repair**, **Step & Repeat / Cut & Stack / Duplex `4+4`**, **Pre-Flight Checker**, and **10-Language UI**.
+> **Fast, lightweight, all-in-one PDF & Batch Photo Folder Imposition script (`PDF_Photo_Imposer.jsx`) for Adobe InDesign** — featuring **Live Vector Preview**, **Live Imposed Block & Crop Marks + Info Footprint Indicator**, **Ultra-Fast Hybrid `O(1)` PDF Page Counting** (500-page PDF verified in just 3 probes), **Auto `face`/`back` Duplex Subfolder Pairing**, **Multi-Size 2-Stage Guillotine Through-Cut Packing**, **8 Standard Photo Formats (+Bleed)**, **EXIF-Safe Auto-Rotation**, **Dual-Calendar Date Filter**, **Lossless WhatsApp JPEG Repair**, **Step & Repeat / Cut & Stack / Duplex `4+4`**, **Pre-Flight Checker**, and **10-Language UI**.
 
 [![GitHub release](https://img.shields.io/github/v/release/SaidAuita/indesign-pdf-photo-imposer?style=flat-square&color=2ea44f)](https://github.com/SaidAuita/indesign-pdf-photo-imposer/releases)
 [![Adobe InDesign](https://img.shields.io/badge/Adobe%20InDesign-CC%202020%E2%80%932026-ff3366?style=flat-square)](https://ph-cu-s.com/tools/adobe-indesign-pdf-imposition)
 [![License](https://img.shields.io/badge/License-Open%20Source-blue?style=flat-square)](https://github.com/SaidAuita/indesign-pdf-photo-imposer)
 
-[🇷🇺 Читать описание на русском языке](#-описание-на-русском-языке-v812)
+[🇷🇺 Читать описание на русском языке](#-описание-на-русском-языке-v813)
 
 ---
 
-## 🚀 What's New in `v8.09 – v8.12`
+## 🚀 What's New in `v8.09 – v8.13`
 
+* **Live Imposed Block & Marks + Info Footprint Strip (`v8.13`)**: Displays both the **pure imposed block size** (without crop marks) and the **full printable footprint with crop marks + info slug** right below the sheet counter in Panel 2 — highlighted in **green** when everything fits the sheet, or **red** if the block, crop marks, or info slug exceed the paper edges.
 * **Ultra-Fast Hybrid `O(1)` PDF Page Counting (`v8.12`)**: Replaces full binary-search probing (`10–18` `place()` calls per PDF) with a `< 1 ms` binary header/tail predictor (`64 KB` head + `192 KB` tail via `f.length`, supporting `/Linearized /N`, `/Type /Pages /Count`, and Acrobat incremental updates) plus `O(1)` verification (**1 probe** for 1-page PDFs, **2 probes** for any N-page PDF — a 500-page PDF is verified in 3 total probes including page 1 measurement), with automatic `O(log N)` fallback for compressed PDF 1.5+ `ObjStm`.
 * **Instant Last Folder / PDF Memory (`v8.11`)**: Immediately persists the selected or pasted folder/PDF path and pre-fills it on next launch (keeping startup instant with zero hidden documents).
 * **Compact `20 mm` Pasteboard Margins (`v8.10`)**: Reduced newly created imposition document pasteboard margins from `587.5 mm` to a crisp `20 mm` for comfortable vertical page scrolling (with compact `14 mm` helper frames for `180°` back rotation).
@@ -21,9 +22,9 @@
 
 ## 📸 Interface & Real InDesign Output
 
-### 1. Unified Dashboard with Live Vector Preview & Guillotine Cut Guides
-![PDF & Photo Imposer v8.08 Interface](images/PDF_Photo_Imposer_01.png)
-*Live vector sheet preview showing mixed photo formats (`100×150` + `130×180`), red straight-line guillotine through-cut guides, auto-rotate `↻` indicators, print sheet count badge, 8 one-click photo formats, and 10-language selector.*
+### 1. Unified Dashboard with Live Vector Preview, Sheet Counter & Print Footprint Strip
+![PDF & Photo Imposer v8.13 English Interface](images/PDF_Photo_Imposer_en.png)
+*Unified dashboard (`v8.13`, English UI) showing live vector sheet preview, physical sheet count bar, green/red printable footprint indicator (pure imposed block vs. with crop marks + info slug), 8 one-click photo formats, and 10-language selector.*
 
 ### 2. Batch Photo Grid (`100×150 mm + 2 mm bleed`) with Auto-Rotation & Proportional Fill
 ![Batch Photo Grid Output in Adobe InDesign](images/PDF_Photo_Imposer_02.png)
@@ -76,18 +77,21 @@ Print mixed orders from a single folder or size-named subfolders (e.g., `100×15
 
 ---
 
-## 🇷🇺 Описание на русском языке (`v8.12`)
+## 🇷🇺 Описание на русском языке (`v8.13`)
 
-**PDF & Photo Imposer (`PDF_Photo_Imposer.jsx` v8.12)** — быстрый универсальный скрипт спуска полос и пакетной печати фотографий для **Adobe InDesign**. Проще и оперативнее в настройке, чем тяжёлые системы спуска брошюр, но оснащён **живым векторным превью**, **сверхбыстрым гибридным `O(1)` подсчётом страниц PDF**, **автоспариванием подпапок `face`/`back`**, **мультиразмерной раскладкой под гильотину**, **8 фотоформатами (+вылеты)**, **фильтром по датам с EXIF-календарём**, **автолечением JPEG из WhatsApp** и **интерфейсом на 10 языках**.
+**PDF & Photo Imposer (`PDF_Photo_Imposer.jsx` v8.13)** — быстрый универсальный скрипт спуска полос и пакетной печати фотографий для **Adobe InDesign**. Проще и оперативнее в настройке, чем тяжёлые системы спуска брошюр, но оснащён **живым векторным превью**, **индикатором габаритов спущенного блока и меток + инфо**, **сверхбыстрым гибридным `O(1)` подсчётом страниц PDF**, **автоспариванием подпапок `face`/`back`**, **мультиразмерной раскладкой под гильотину**, **8 фотоформатами (+вылеты)**, **фильтром по датам с EXIF-календарём**, **автолечением JPEG из WhatsApp** и **интерфейсом на 10 языках**.
 
-### 🚀 Что нового в `v8.09 – v8.12`
+![Интерфейс PDF & Photo Imposer v8.13 на русском языке](images/PDF_Photo_Imposer_ru.png)
 
+### 🚀 Что нового в `v8.09 – v8.13`
+
+* **Индикатор печатного размера блока (без обрезных / с обрезными + инфо) (`v8.13`)**: сразу под синей плашкой количества листов выводится чистый размер спущенного блока и полный запечатываемый габарит с обрезными метками и строкой `Инфо-слаг` — подсвечивается **зелёным**, когда всё помещается на лист, и **красным**, если блок, метки реза или инфо-слаг выходят за края бумаги.
 * **Сверхбыстрый гибридный `O(1)` подсчёт страниц PDF (`v8.12`)**: вместо полного бинарного перебора (`10–18` проб `place()`) скрипт за `< 1 мс` читает `64 КБ` заголовка + `192 КБ` хвоста PDF (`/Linearized /N`, `/Type /Pages /Count` с учётом инкрементальных правок Acrobat) и проверяет точное число страниц всего за **1 пробу** (для 1-стр. PDF) или **2 пробы** `place(N)` + `place(N+1)` (документ на **500 страниц** определяется за 3 итерации), с автоматическим `O(log N)` откатом для сжатых потоков `PDF 1.5+ ObjStm`.
 * **Запоминание последней папки / PDF (`v8.11`)**: выбранный или вставленный путь сохраняется сразу и автоматически подставляется в поле источника при следующем запуске скрипта (старт остаётся мгновенным, `0` скрытых документов).
 * **Компактные поля монтажного стола `20 мм` (`v8.10`)**: убран гигантский отступ `587.5 мм` у создаваемых документов — теперь поля `Pasteboard Margins` составляют аккуратные **`20 мм`** для удобного листания страниц.
 * **Автораспознавание и спаривание подпапок `face` / `back` (`v8.09`)**: при выборе папки с подпапками `face`/`back` (`front`/`back`, `лицо`/`оборот`) автоматически включается двусторонняя печать **`4+4`**: если в `back` лежит **1 файл**, он становится **общим оборотом** для всех лиц; если **несколько файлов** — они автоматически сопоставляются лицам **по имени файла** (независимо от расширения и суффиксов `_face`/`_back`).
 
-### Ключевые возможности v8.12
+### Ключевые возможности v8.13
 
 1. **Мультиразмерный спуск одной папки или подпапок с учётом гильотинного реза**:
    * Можно положить в одну папку (или разложить по подпапкам `100×150/`, `150×200/`, `200×300/`) разноразмерные фотографии — скрипт сам определит нужный формат по **имени подпапки**, **имени файла** (`IMG_01_100x150.jpg`, `15х20см`) или **метаданным DPI / PDF** (аккуратно добавив `2 × Вылет` к чистому обрезному размеру).

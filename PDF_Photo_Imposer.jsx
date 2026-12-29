@@ -1,12 +1,12 @@
 #target indesign
 // ============================================================================
 // PDF_Photo_Imposer.jsx — Fast PDF & Batch Photo Folder Imposition for InDesign
-// Version: v8.12
+// Version: v8.13
 // Author: Said Auita (https://github.com/SaidAuita/indesign-pdf-photo-imposer)
 // More Tools: https://ph-cu-s.com/tools
 // ============================================================================
 
-var SCRIPT_VERSION = "v8.12";
+var SCRIPT_VERSION = "v8.13";
 
 (function () {
     // ------------------------------------------------------------------------
@@ -161,6 +161,12 @@ var SCRIPT_VERSION = "v8.12";
             scheme_sides_44: "4+4 ({0} стор.)",
             scheme_empty_slots: ", пустых мест на посл. листе: {0}",
             btn_impose_sheets: "{0} ({1} л.)",
+            scheme_print_ok: "✓ Спущенный блок (без обрезных): {0} × {1} {2}  |  {3}: {4} × {5} {2}",
+            scheme_print_err: "▲ Не влезает в лист {6}×{7} {2}! Блок: {0} × {1} {2}  |  {3}: {4} × {5} {2}",
+            scheme_full_marks_slug: "С обрезными + инфо",
+            scheme_full_marks_only: "С обрезными (без инфо)",
+            scheme_full_slug_only: "Без обрезных + инфо",
+            scheme_full_none: "Обрезные и инфо выкл.",
             lbl_multisize: "Мультиразмер:",
             multisize_modes: [
                 "1. Выкл — единый размер ячейки W×H",
@@ -357,6 +363,12 @@ var SCRIPT_VERSION = "v8.12";
             scheme_sides_44: "4+4 ({0} flats)",
             scheme_empty_slots: ", empty slots on last sheet: {0}",
             btn_impose_sheets: "{0} ({1} sh.)",
+            scheme_print_ok: "✓ Imposed block (no marks): {0} × {1} {2}  |  {3}: {4} × {5} {2}",
+            scheme_print_err: "▲ Exceeds sheet {6}×{7} {2}! Block: {0} × {1} {2}  |  {3}: {4} × {5} {2}",
+            scheme_full_marks_slug: "With crop marks + info",
+            scheme_full_marks_only: "With crop marks (no info)",
+            scheme_full_slug_only: "No crop marks + info",
+            scheme_full_none: "Marks & info off",
             lbl_multisize: "Multi-size:",
             multisize_modes: [
                 "1. Off — Single uniform cell W×H",
@@ -553,6 +565,12 @@ var SCRIPT_VERSION = "v8.12";
             scheme_sides_44: "4+4 ({0} Seiten)",
             scheme_empty_slots: ", freie Plätze auf letztem Bogen: {0}",
             btn_impose_sheets: "{0} ({1} Bg.)",
+            scheme_print_ok: "✓ Nutzenblock (ohne Marken): {0} × {1} {2}  |  {3}: {4} × {5} {2}",
+            scheme_print_err: "▲ Überschreitet Bogen {6}×{7} {2}! Block: {0} × {1} {2}  |  {3}: {4} × {5} {2}",
+            scheme_full_marks_slug: "Mit Marken + Info",
+            scheme_full_marks_only: "Mit Marken (ohne Info)",
+            scheme_full_slug_only: "Ohne Marken + Info",
+            scheme_full_none: "Marken & Info aus",
             lbl_multisize: "Multiformat:",
             multisize_modes: [
                 "1. Aus — Einheitliche Zellengröße B×H",
@@ -749,6 +767,12 @@ var SCRIPT_VERSION = "v8.12";
             scheme_sides_44: "4+4 ({0} faces)",
             scheme_empty_slots: ", poses vides dern. feuille : {0}",
             btn_impose_sheets: "{0} ({1} f.)",
+            scheme_print_ok: "✓ Bloc imposé (sans traits) : {0} × {1} {2}  |  {3} : {4} × {5} {2}",
+            scheme_print_err: "▲ Dépasse la feuille {6}×{7} {2} ! Bloc : {0} × {1} {2}  |  {3} : {4} × {5} {2}",
+            scheme_full_marks_slug: "Avec traits + info",
+            scheme_full_marks_only: "Avec traits (sans info)",
+            scheme_full_slug_only: "Sans traits + info",
+            scheme_full_none: "Traits et info désact.",
             lbl_multisize: "Multiformat :",
             multisize_modes: [
                 "1. Désactivé — Taille unique L×H",
@@ -945,6 +969,12 @@ var SCRIPT_VERSION = "v8.12";
             scheme_sides_44: "4+4 ({0} caras)",
             scheme_empty_slots: ", huecos libres últ. pliego: {0}",
             btn_impose_sheets: "{0} ({1} pl.)",
+            scheme_print_ok: "✓ Bloque impuesto (sin marcas): {0} × {1} {2}  |  {3}: {4} × {5} {2}",
+            scheme_print_err: "▲ ¡Excede pliego {6}×{7} {2}! Bloque: {0} × {1} {2}  |  {3}: {4} × {5} {2}",
+            scheme_full_marks_slug: "Con marcas + info",
+            scheme_full_marks_only: "Con marcas (sin info)",
+            scheme_full_slug_only: "Sin marcas + info",
+            scheme_full_none: "Marcas e info desact.",
             lbl_multisize: "Multitamaño:",
             multisize_modes: [
                 "1. Desact. — Tamaño único An×Al",
@@ -1141,6 +1171,12 @@ var SCRIPT_VERSION = "v8.12";
             scheme_sides_44: "4+4 ({0} lati)",
             scheme_empty_slots: ", spazi vuoti ult. foglio: {0}",
             btn_impose_sheets: "{0} ({1} fg.)",
+            scheme_print_ok: "✓ Blocco imposto (senza crocini): {0} × {1} {2}  |  {3}: {4} × {5} {2}",
+            scheme_print_err: "▲ Supera foglio {6}×{7} {2}! Blocco: {0} × {1} {2}  |  {3}: {4} × {5} {2}",
+            scheme_full_marks_slug: "Con crocini + info",
+            scheme_full_marks_only: "Con crocini (no info)",
+            scheme_full_slug_only: "Senza crocini + info",
+            scheme_full_none: "Crocini e info off",
             lbl_multisize: "Multiformato:",
             multisize_modes: [
                 "1. Disatt. — Dimensione unica L×A",
@@ -1337,6 +1373,12 @@ var SCRIPT_VERSION = "v8.12";
             scheme_sides_44: "4+4 ({0} lados)",
             scheme_empty_slots: ", espaços vazios últ. folha: {0}",
             btn_impose_sheets: "{0} ({1} fl.)",
+            scheme_print_ok: "✓ Bloco imposto (sem marcas): {0} × {1} {2}  |  {3}: {4} × {5} {2}",
+            scheme_print_err: "▲ Excede folha {6}×{7} {2}! Bloco: {0} × {1} {2}  |  {3}: {4} × {5} {2}",
+            scheme_full_marks_slug: "Com marcas + info",
+            scheme_full_marks_only: "Com marcas (sem info)",
+            scheme_full_slug_only: "Sem marcas + info",
+            scheme_full_none: "Marcas e info desat.",
             lbl_multisize: "Multiformato:",
             multisize_modes: [
                 "1. Deslig. — Tamanho único L×A",
@@ -1533,6 +1575,12 @@ var SCRIPT_VERSION = "v8.12";
             scheme_sides_44: "4+4 ({0} str.)",
             scheme_empty_slots: ", wolne miejsca na ost. arkuszu: {0}",
             btn_impose_sheets: "{0} ({1} ark.)",
+            scheme_print_ok: "✓ Blok impozycji (bez znaczn.): {0} × {1} {2}  |  {3}: {4} × {5} {2}",
+            scheme_print_err: "▲ Przekracza arkusz {6}×{7} {2}! Blok: {0} × {1} {2}  |  {3}: {4} × {5} {2}",
+            scheme_full_marks_slug: "Ze znacznikami + info",
+            scheme_full_marks_only: "Ze znacznikami (bez info)",
+            scheme_full_slug_only: "Bez znaczników + info",
+            scheme_full_none: "Znaczniki i info wył.",
             lbl_multisize: "Multiformat:",
             multisize_modes: [
                 "1. Wył. — Jednolity rozmiar użytku S×W",
@@ -1729,6 +1777,12 @@ var SCRIPT_VERSION = "v8.12";
             scheme_sides_44: "4+4 ({0} 面)",
             scheme_empty_slots: "，末张空位: {0}",
             btn_impose_sheets: "{0} ({1} 张)",
+            scheme_print_ok: "✓ 拼版净块 (无裁切线): {0} × {1} {2}  |  {3}: {4} × {5} {2}",
+            scheme_print_err: "▲ 超出印张 {6}×{7} {2}！拼版块: {0} × {1} {2}  |  {3}: {4} × {5} {2}",
+            scheme_full_marks_slug: "含裁切线 + 信息条",
+            scheme_full_marks_only: "含裁切线 (无信息条)",
+            scheme_full_slug_only: "无裁切线 + 信息条",
+            scheme_full_none: "裁切线与信息条关闭",
             lbl_multisize: "多尺寸拼版:",
             multisize_modes: [
                 "1. 关闭 — 统一单元尺寸 宽×高",
@@ -1925,6 +1979,12 @@ var SCRIPT_VERSION = "v8.12";
             scheme_sides_44: "4+4 ({0} 面)",
             scheme_empty_slots: "、最終用紙の空き: {0}",
             btn_impose_sheets: "{0} ({1} 枚)",
+            scheme_print_ok: "✓ 面付けブロック (トンボなし): {0} × {1} {2}  |  {3}: {4} × {5} {2}",
+            scheme_print_err: "▲ 用紙 {6}×{7} {2} 超過！ブロック: {0} × {1} {2}  |  {3}: {4} × {5} {2}",
+            scheme_full_marks_slug: "トンボ + 情報あり",
+            scheme_full_marks_only: "トンボのみ (情報なし)",
+            scheme_full_slug_only: "トンボなし + 情報",
+            scheme_full_none: "トンボ・情報オフ",
             lbl_multisize: "混在サイズ:",
             multisize_modes: [
                 "1. オフ — 単一セルサイズ 幅×高",
@@ -5064,6 +5124,10 @@ var SCRIPT_VERSION = "v8.12";
         ctrl.alignment = ["fill", "top"];
         var state = { text: "", kind: defaultKind || "info", tick: 0 };
 
+        ctrl.getKind = function () {
+            return state.kind;
+        };
+
         ctrl.setStatus = function (txt, kind) {
             var nextT = String(txt || "");
             var nextK = kind || "info";
@@ -5679,6 +5743,77 @@ var SCRIPT_VERSION = "v8.12";
         return created;
     }
 
+    function calcSheetPrintFootprint(p, plan, flatIdx) {
+        var uFactor = p.useInches ? (1.0 / 25.4) : 1.0;
+        var isAutoX = (String(p.marginX).toLowerCase() === "auto" || String(p.marginX).toLowerCase() === "авто" || String(p.marginX) === "");
+        var isAutoY = (String(p.marginY).toLowerCase() === "auto" || String(p.marginY).toLowerCase() === "авто" || String(p.marginY) === "");
+        var drawM = Boolean(p.drawMarks && p.markLen > 0);
+        var mSpace = drawM ? Math.max(0, p.offset + p.markLen) : 0;
+        var drawS = Boolean(p.drawSlug);
+        var slugTopExtra = drawS ? (3.7 * uFactor) : 0;
+
+        function measureOneFlat(bW, bH) {
+            var ox = isAutoX ? ((p.sheetW - bW) / 2.0) : parseNum(p.marginX, 0);
+            var oy = isAutoY ? ((p.sheetH - bH) / 2.0) : parseNum(p.marginY, 0);
+            var extraL = mSpace;
+            var slugSpanW = drawS ? (Math.max(0, p.bleed) + Math.max(30 * uFactor, Math.min(bW, 180 * uFactor))) : 0;
+            var extraR = Math.max(mSpace, drawS ? Math.max(0, slugSpanW - bW) : 0);
+            var extraT = mSpace + slugTopExtra;
+            var extraB = mSpace;
+
+            var fW = (bW > 0) ? (bW + extraL + extraR) : 0;
+            var fH = (bH > 0) ? (bH + extraT + extraB) : 0;
+
+            var fitsBlock = (bW > 0 && bH > 0 && p.sheetW > 0 && p.sheetH > 0) &&
+                (bW <= p.sheetW + 0.05) && (bH <= p.sheetH + 0.05) &&
+                (ox >= -0.05) && (oy >= -0.05) &&
+                (ox + bW <= p.sheetW + 0.05) && (oy + bH <= p.sheetH + 0.05);
+
+            var fitsFull = fitsBlock &&
+                (fW <= p.sheetW + 0.05) && (fH <= p.sheetH + 0.05) &&
+                (ox - extraL >= -0.05) && (oy - extraT >= -0.05) &&
+                (ox + bW + extraR <= p.sheetW + 0.05) && (oy + bH + extraB <= p.sheetH + 0.05);
+
+            return {
+                blockW: bW,
+                blockH: bH,
+                fullW: fW,
+                fullH: fH,
+                extraL: extraL,
+                extraR: extraR,
+                extraT: extraT,
+                extraB: extraB,
+                ox: ox,
+                oy: oy,
+                fitsBlock: fitsBlock,
+                fitsFull: fitsFull
+            };
+        }
+
+        if (plan && plan.isMultiSize) {
+            var flats = plan.flats || [];
+            var idx = (flatIdx !== undefined && flats[flatIdx]) ? flatIdx : 0;
+            var actFlat = flats[idx] || { blockW: 0, blockH: 0 };
+            var res = measureOneFlat(actFlat.blockW || 0, actFlat.blockH || 0);
+            if (plan.oversizedFormats && plan.oversizedFormats.length > 0) {
+                res.fitsBlock = false;
+                res.fitsFull = false;
+            }
+            for (var fi = 0; fi < flats.length; fi++) {
+                var m = measureOneFlat(flats[fi].blockW || 0, flats[fi].blockH || 0);
+                if (!m.fitsBlock) res.fitsBlock = false;
+                if (!m.fitsFull) res.fitsFull = false;
+            }
+            return res;
+        }
+
+        var cols = (plan && plan.cols) ? plan.cols : Math.max(1, p.cols || 1);
+        var rows = (plan && plan.rows) ? plan.rows : Math.max(1, p.rows || 1);
+        var gW = (p.cardW > 0) ? (cols * p.cardW + (cols - 1) * p.gapX) : 0;
+        var gH = (p.cardH > 0) ? (rows * p.cardH + (rows - 1) * p.gapY) : 0;
+        return measureOneFlat(gW, gH);
+    }
+
     function executeFastImposition(plan, p) {
         var cols = plan.cols;
         var rows = plan.rows;
@@ -5852,6 +5987,7 @@ var SCRIPT_VERSION = "v8.12";
             parseSizeTokenMM: parseSizeTokenMM,
             resolveAutoCellSizeForItem: resolveAutoCellSizeForItem,
             packOneGuillotineSheet: packOneGuillotineSheet,
+            calcSheetPrintFootprint: calcSheetPrintFootprint,
             executeFastImposition: executeFastImposition,
             detectFaceBackSubfolders: detectFaceBackSubfolders,
             extractFaceBackStemKeys: extractFaceBackStemKeys,
@@ -6184,6 +6320,7 @@ var SCRIPT_VERSION = "v8.12";
     editTotalItems.characters = 4;
 
     var stripSchemeSheets = makeColoredStatusStrip(pnlScheme, 650, 21, "summary");
+    var stripSchemePrintSize = makeColoredStatusStrip(pnlScheme, 650, 21, "ok");
 
     // Panel 3: Cell Dimensions & Image/PDF Scaling
     var pnlCard = rightCol.add("panel", undefined, L.pnl_card);
@@ -6805,6 +6942,35 @@ var SCRIPT_VERSION = "v8.12";
             );
         }
         btnImpose.text = fmtLoc(L.btn_impose_sheets, L.btn_impose, currentPlan.physicalSheets);
+
+        // Update Panel 2 Print Block Size Strip (Green when fitting sheet, Red when block or marks+slug exceed sheet)
+        var fp = calcSheetPrintFootprint(p, currentPlan, previewFlatIdx);
+        var fpDec = p.useInches ? 2 : 1;
+        var hasMarks = Boolean(p.drawMarks && p.markLen > 0);
+        var hasSlug = Boolean(p.drawSlug);
+        var fullModeLbl = (hasMarks && hasSlug) ? L.scheme_full_marks_slug :
+            (hasMarks ? L.scheme_full_marks_only :
+            (hasSlug ? L.scheme_full_slug_only : L.scheme_full_none));
+        if (fp.fitsFull) {
+            stripSchemePrintSize.setStatus(
+                fmtLoc(
+                    L.scheme_print_ok,
+                    fmtNum(fp.blockW, fpDec), fmtNum(fp.blockH, fpDec), u,
+                    fullModeLbl, fmtNum(fp.fullW, fpDec), fmtNum(fp.fullH, fpDec)
+                ),
+                "ok"
+            );
+        } else {
+            stripSchemePrintSize.setStatus(
+                fmtLoc(
+                    L.scheme_print_err,
+                    fmtNum(fp.blockW, fpDec), fmtNum(fp.blockH, fpDec), u,
+                    fullModeLbl, fmtNum(fp.fullW, fpDec), fmtNum(fp.fullH, fpDec),
+                    fmtNum(p.sheetW, fpDec), fmtNum(p.sheetH, fpDec)
+                ),
+                "error"
+            );
+        }
 
         // Update Bottom Pre-Flight Colored Strip
         if (!pf.ok) {
