@@ -1,12 +1,12 @@
 #target indesign
 // ============================================================================
 // PDF_Photo_Imposer.jsx — Fast PDF & Batch Photo Folder Imposition for InDesign
-// Version: v8.08
+// Version: v8.12
 // Author: Said Auita (https://github.com/SaidAuita/indesign-pdf-photo-imposer)
 // More Tools: https://ph-cu-s.com/tools
 // ============================================================================
 
-var SCRIPT_VERSION = "v8.08";
+var SCRIPT_VERSION = "v8.12";
 
 (function () {
     // ------------------------------------------------------------------------
@@ -122,6 +122,9 @@ var SCRIPT_VERSION = "v8.08";
             tip_source_path: "Вставьте путь к файлу или папке (Ctrl+V) и нажмите Enter, либо выберите кнопкой справа",
             src_err_path_not_found: "▲ Путь не найден: {0}",
             src_subdirs_lbl: ", подпапок: ",
+            src_fb_common_lbl: ", лицо/оборот: {0}+1 общ.",
+            src_fb_paired_lbl: ", лицо/оборот: {0}/{1} пар",
+            warn_unmatched_backs: "В папке back не найден оборот по имени файла для {0} шт.: {1}",
             warn_large_batch: "Большое количество полос к спуску: {0} шт. (печатных листов: {1}) — сборка документа может занять некоторое время",
             btn_date_filter: "◷ Фильтр дат...",
             tip_date_filter: "Отобрать файлы для печати по дате создания/изменения или дате съёмки EXIF (с / по)",
@@ -315,6 +318,9 @@ var SCRIPT_VERSION = "v8.08";
             tip_source_path: "Paste a file or folder path (Ctrl+V) and press Enter, or use the Browse button",
             src_err_path_not_found: "▲ Path not found: {0}",
             src_subdirs_lbl: ", subdirs: ",
+            src_fb_common_lbl: ", face/back: {0}+1 shared",
+            src_fb_paired_lbl: ", face/back: {0}/{1} pairs",
+            warn_unmatched_backs: "No matching back file by name in 'back' folder for {0} item(s): {1}",
             warn_large_batch: "Large number of items to impose: {0} (print sheets: {1}) — building the document may take some time",
             btn_date_filter: "◷ Date Filter...",
             tip_date_filter: "Filter files to print by file creation/modification date or EXIF capture date (From / To)",
@@ -508,6 +514,9 @@ var SCRIPT_VERSION = "v8.08";
             tip_source_path: "Datei- oder Ordnerpfad einfügen (Strg+V) und Enter drücken oder rechts auswählen",
             src_err_path_not_found: "▲ Pfad nicht gefunden: {0}",
             src_subdirs_lbl: ", Unterord.: ",
+            src_fb_common_lbl: ", Vorder/Rück: {0}+1 gem.",
+            src_fb_paired_lbl: ", Vorder/Rück: {0}/{1} Paare",
+            warn_unmatched_backs: "Keine passende Rückseite nach Dateiname im 'back'-Ordner für {0} Stk.: {1}",
             warn_large_batch: "Große Anzahl an Seiten zum Ausschießen: {0} Stk. (Druckbogen: {1}) — die Erstellung kann etwas dauern",
             btn_date_filter: "◷ Datumsfilter...",
             tip_date_filter: "Dateien nach Erstellungs-/Änderungsdatum oder EXIF-Aufnahmedatum filtern (Von / Bis)",
@@ -701,6 +710,9 @@ var SCRIPT_VERSION = "v8.08";
             tip_source_path: "Collez un chemin de fichier ou dossier (Ctrl+V) puis Entrée, ou utilisez le bouton",
             src_err_path_not_found: "▲ Chemin introuvable : {0}",
             src_subdirs_lbl: ", sous-doss. : ",
+            src_fb_common_lbl: ", recto/verso : {0}+1 comm.",
+            src_fb_paired_lbl: ", recto/verso : {0}/{1} paires",
+            warn_unmatched_backs: "Aucun verso correspondant par nom dans le dossier 'back' pour {0} élém. : {1}",
             warn_large_batch: "Grand nombre de pages à imposer : {0} (feuilles : {1}) — la génération peut prendre un certain temps",
             btn_date_filter: "◷ Filtre dates...",
             tip_date_filter: "Filtrer les fichiers par date de création/modification ou prise de vue EXIF (Du / Au)",
@@ -894,6 +906,9 @@ var SCRIPT_VERSION = "v8.08";
             tip_source_path: "Pegue la ruta de archivo o carpeta (Ctrl+V) y pulse Intro, o use el botón",
             src_err_path_not_found: "▲ Ruta no encontrada: {0}",
             src_subdirs_lbl: ", subcarp.: ",
+            src_fb_common_lbl: ", cara/dorso: {0}+1 común",
+            src_fb_paired_lbl: ", cara/dorso: {0}/{1} pares",
+            warn_unmatched_backs: "No se encontró dorso por nombre en carpeta 'back' para {0} elem.: {1}",
             warn_large_batch: "Gran cantidad de páginas a imponer: {0} (pliegos: {1}) — la creación del documento puede tardar un poco",
             btn_date_filter: "◷ Filtro fechas...",
             tip_date_filter: "Filtrar archivos por fecha de creación/modificación o captura EXIF (Desde / Hasta)",
@@ -1087,6 +1102,9 @@ var SCRIPT_VERSION = "v8.08";
             tip_source_path: "Incolla il percorso di un file o cartella (Ctrl+V) e premi Invio, o usa il pulsante",
             src_err_path_not_found: "▲ Percorso non trovato: {0}",
             src_subdirs_lbl: ", sottocart.: ",
+            src_fb_common_lbl: ", fronte/retro: {0}+1 com.",
+            src_fb_paired_lbl: ", fronte/retro: {0}/{1} coppie",
+            warn_unmatched_backs: "Nessun retro corrispondente per nome nella cartella 'back' per {0} elem.: {1}",
             warn_large_batch: "Elevato numero di pagine da imporre: {0} (fogli: {1}) — la creazione del documento potrebbe richiedere tempo",
             btn_date_filter: "◷ Filtro date...",
             tip_date_filter: "Filtra i file per data di creazione/modifica o scatto EXIF (Dal / Al)",
@@ -1280,6 +1298,9 @@ var SCRIPT_VERSION = "v8.08";
             tip_source_path: "Cole o caminho do ficheiro ou pasta (Ctrl+V) e prima Enter, ou use o botão",
             src_err_path_not_found: "▲ Caminho não encontrado: {0}",
             src_subdirs_lbl: ", subpastas: ",
+            src_fb_common_lbl: ", frente/verso: {0}+1 com.",
+            src_fb_paired_lbl: ", frente/verso: {0}/{1} pares",
+            warn_unmatched_backs: "Nenhum verso correspondente por nome na pasta 'back' para {0} item(ns): {1}",
             warn_large_batch: "Grande número de páginas a impor: {0} (folhas: {1}) — a criação do documento pode demorar algum tempo",
             btn_date_filter: "◷ Filtro datas...",
             tip_date_filter: "Filtrar ficheiros por data de criação/modificação ou captura EXIF (De / Até)",
@@ -1473,6 +1494,9 @@ var SCRIPT_VERSION = "v8.08";
             tip_source_path: "Wklej ścieżkę do pliku lub folderu (Ctrl+V) i naciśnij Enter lub wybierz przyciskiem",
             src_err_path_not_found: "▲ Nie znaleziono ścieżki: {0}",
             src_subdirs_lbl: ", podfold.: ",
+            src_fb_common_lbl: ", przód/tył: {0}+1 wspól.",
+            src_fb_paired_lbl: ", przód/tył: {0}/{1} par",
+            warn_unmatched_backs: "Brak pasującego tyłu wg nazwy pliku w folderze 'back' dla {0} szt.: {1}",
             warn_large_batch: "Duża liczba stron do impozycji: {0} szt. (arkuszy: {1}) — generowanie dokumentu może chwilę potrwać",
             btn_date_filter: "◷ Filtr dat...",
             tip_date_filter: "Filtruj pliki według daty utworzenia/modyfikacji lub daty zdjęcia EXIF (Od / Do)",
@@ -1666,6 +1690,9 @@ var SCRIPT_VERSION = "v8.08";
             tip_source_path: "粘贴文件或文件夹路径 (Ctrl+V) 并按回车，或点击右侧按钮选择",
             src_err_path_not_found: "▲ 未找到路径: {0}",
             src_subdirs_lbl: ", 子文件夹: ",
+            src_fb_common_lbl: ", 正/背面: {0}+1 共用",
+            src_fb_paired_lbl: ", 正/背面: {0}/{1} 对",
+            warn_unmatched_backs: "'back' 文件夹中未按文件名找到匹配的背面（共 {0} 项）: {1}",
             warn_large_batch: "待拼版总页数较多: {0} 页（共 {1} 张印张）— 生成文档可能需要一些时间",
             btn_date_filter: "◷ 日期筛选...",
             tip_date_filter: "按文件创建/修改日期或 EXIF 拍摄日期筛选要打印的文件（起 / 止）",
@@ -1859,6 +1886,9 @@ var SCRIPT_VERSION = "v8.08";
             tip_source_path: "ファイルまたはフォルダのパスを貼り付け (Ctrl+V) て Enter を押すか、右のボタンで選択",
             src_err_path_not_found: "▲ パスが見つかりません: {0}",
             src_subdirs_lbl: ", サブ: ",
+            src_fb_common_lbl: ", 表/裏: {0}+1 共通",
+            src_fb_paired_lbl: ", 表/裏: {0}/{1} 組",
+            warn_unmatched_backs: "'back' フォルダ内にファイル名が一致する裏面が見つかりません（{0} 件）: {1}",
             warn_large_batch: "面付け対象が多数あります: {0} 点（印刷用紙: {1} 枚）— ドキュメント生成に時間がかかる場合があります",
             btn_date_filter: "◷ 日付フィルタ...",
             tip_date_filter: "ファイル作成日・更新日または EXIF 撮影日で印刷対象を絞り込みます（開始 / 終了）",
@@ -2483,40 +2513,178 @@ var SCRIPT_VERSION = "v8.08";
         return d;
     }
 
-    function countPdfPagesInProbeRect(probeRect, file) {
-        if (!isPdfLikeFile(file)) return 1;
-        try {
-            var first = safePlaceGraphic(probeRect, file, 1);
-            if (!first || !first.pdfAttributes) return 1;
-
-            // Fast check if 1-page PDF (most common in folders!)
-            var second = safePlaceGraphic(probeRect, file, 2);
-            if (!second || !second.pdfAttributes || second.pdfAttributes.pageNumber !== 2) {
-                return 1;
+    function extractPdfPageCandidatesBinary(fileObj) {
+        var cands = [];
+        var seen = {};
+        function pushCand(n) {
+            var v = parseInt(n, 10);
+            if (v >= 1 && v <= 50000 && !seen[v]) {
+                seen[v] = true;
+                cands.push(v);
             }
+        }
 
-            var k = 2;
-            while (k <= 9999) {
-                var testPg = k * 2;
-                var testItm = safePlaceGraphic(probeRect, file, testPg);
-                if (testItm && testItm.pdfAttributes && testItm.pdfAttributes.pageNumber === testPg) {
-                    k = testPg;
-                } else {
-                    break;
+        var f = null;
+        var opened = false;
+        try {
+            if (!fileObj) return cands;
+            f = (typeof fileObj === "string") ? new File(fileObj) : (fileObj.fsName ? new File(fileObj.fsName) : fileObj);
+            if (!f || !f.exists) return cands;
+
+            var fileLen = 0;
+            try { fileLen = Number(f.length) || 0; } catch (eLen) { fileLen = 0; }
+
+            f.encoding = "BINARY";
+            if (!f.open("r")) return cands;
+            opened = true;
+
+            var headStr = "";
+            var tailStr = "";
+            if (fileLen > 0 && fileLen <= 262144) {
+                headStr = f.read(fileLen) || "";
+            } else {
+                headStr = f.read(65536) || "";
+                if (fileLen > 65536 && typeof f.seek === "function") {
+                    var tailRead = Math.min(196608, fileLen - 65536);
+                    if (tailRead > 0) {
+                        f.seek(fileLen - tailRead, 0);
+                        tailStr = f.read(tailRead) || "";
+                    }
                 }
             }
-            var low = k;
-            var high = k * 2 - 1;
+            f.close();
+            opened = false;
+
+            var mLin = headStr.substring(0, 4096).match(/\/Linearized\b[\s\S]{0,450}?\/N\s+(\d+)/);
+            if (mLin && mLin[1]) pushCand(mLin[1]);
+
+            var buf = tailStr ? (headStr + "\n" + tailStr) : headStr;
+            var pagesCounts = [];
+            var rePagesType = /\/Type\s*\/Pages\b/g;
+            var mt;
+            while ((mt = rePagesType.exec(buf)) !== null) {
+                var wStart = Math.max(0, mt.index - 260);
+                var wEnd = Math.min(buf.length, mt.index + 320);
+                var winStr = buf.substring(wStart, wEnd);
+                var relPos = mt.index - wStart;
+                var beforeStr = winStr.substring(0, relPos);
+                var afterStr = winStr.substring(relPos);
+                var endObjBefore = beforeStr.lastIndexOf("endobj");
+                if (endObjBefore >= 0) beforeStr = beforeStr.substring(endObjBefore + 6);
+                var endObjAfter = afterStr.indexOf("endobj");
+                if (endObjAfter >= 0) afterStr = afterStr.substring(0, endObjAfter);
+                var dictWin = beforeStr + afterStr;
+                var cMatches = dictWin.match(/\/Count\s+(\d+)/g);
+                if (cMatches) {
+                    for (var ci = 0; ci < cMatches.length; ci++) {
+                        var cm = cMatches[ci].match(/(\d+)/);
+                        if (cm) pagesCounts.push(parseInt(cm[1], 10));
+                    }
+                }
+            }
+
+            if (pagesCounts.length > 0) {
+                pushCand(pagesCounts[pagesCounts.length - 1]);
+                var maxPC = 0;
+                for (var pi = 0; pi < pagesCounts.length; pi++) {
+                    if (pagesCounts[pi] > maxPC) maxPC = pagesCounts[pi];
+                }
+                if (maxPC > 0) pushCand(maxPC);
+            }
+
+            var rawMatches = buf.match(/\/Count\s+(\d+)/g);
+            if (rawMatches && rawMatches.length > 0) {
+                var maxRaw = 0, lastRaw = 0;
+                for (var ri = 0; ri < rawMatches.length; ri++) {
+                    var rm = rawMatches[ri].match(/(\d+)/);
+                    if (rm) {
+                        var rv = parseInt(rm[1], 10);
+                        lastRaw = rv;
+                        if (rv > maxRaw) maxRaw = rv;
+                    }
+                }
+                if (maxRaw > 0) pushCand(maxRaw);
+                if (lastRaw > 0) pushCand(lastRaw);
+            }
+        } catch (eBin) {
+            if (opened && f) { try { f.close(); } catch (eCl) {} }
+        }
+        return cands;
+    }
+
+    function countPdfPagesInProbeRect(probeRect, file, page1AlreadyVerified) {
+        if (!isPdfLikeFile(file)) return 1;
+        function probePage(pg) {
+            var itm = safePlaceGraphic(probeRect, file, pg);
+            if (!itm || !itm.pdfAttributes) return -1;
+            return itm.pdfAttributes.pageNumber;
+        }
+        try {
+            if (!page1AlreadyVerified) {
+                if (probePage(1) < 1) return 1;
+            }
+
+            var cands = extractPdfPageCandidatesBinary(file);
+            var validLow = 1;
+            var invalidHigh = 0;
+
+            // O(1) Verification of binary-predicted page count (1 probe for 1-page PDF, 2 probes for N-page PDF!)
+            for (var i = 0; i < cands.length; i++) {
+                var c = cands[i];
+                if (c < validLow) continue;
+                if (invalidHigh > 0 && c >= invalidHigh) continue;
+
+                if (c === 1) {
+                    if (probePage(2) !== 2) return 1;
+                    validLow = 2;
+                    continue;
+                }
+
+                if (probePage(c) === c) {
+                    if (c > validLow) validLow = c;
+                    if (invalidHigh === c + 1) return c;
+                    if (probePage(c + 1) !== c + 1) return c;
+                    if (c + 1 > validLow) validLow = c + 1;
+                } else {
+                    if (invalidHigh === 0 || c < invalidHigh) invalidHigh = c;
+                    if (validLow === invalidHigh - 1) return validLow;
+                }
+            }
+
+            // Fast 1-page check if no candidate tested page 2 yet
+            if (validLow === 1 && invalidHigh === 0) {
+                if (probePage(2) !== 2) return 1;
+                validLow = 2;
+            }
+
+            // O(log N) fallback for compressed PDF 1.5+ ObjStm
+            if (invalidHigh === 0) {
+                var step = Math.max(2, validLow);
+                while (step <= 16384) {
+                    var testPg = step * 2;
+                    if (probePage(testPg) === testPg) {
+                        validLow = testPg;
+                        step = testPg;
+                    } else {
+                        invalidHigh = testPg;
+                        break;
+                    }
+                }
+            }
+
+            var low = validLow + 1;
+            var high = (invalidHigh > 0) ? (invalidHigh - 1) : (validLow * 2 - 1);
+            var best = validLow;
             while (low <= high) {
                 var mid = Math.floor((low + high) / 2);
-                var midItm = safePlaceGraphic(probeRect, file, mid);
-                if (midItm && midItm.pdfAttributes && midItm.pdfAttributes.pageNumber === mid) {
+                if (probePage(mid) === mid) {
+                    best = mid;
                     low = mid + 1;
                 } else {
                     high = mid - 1;
                 }
             }
-            return Math.max(1, high);
+            return Math.max(1, best);
         } catch (e) {
             return 1;
         }
@@ -3041,13 +3209,13 @@ var SCRIPT_VERSION = "v8.08";
 
         var probeDoc = createHiddenProbeDoc();
         try {
-            var probeRect = probeDoc.pages[0].rectangles.add();
+            var probeRect = probeDoc.pages.item(0).rectangles.add();
             var m = measureGraphicInProbeRect(probeRect, pdfFile, 1);
             if (!m.valid) {
                 res.errors.push(pdfFile.name + ": " + (m.error || "Invalid PDF"));
                 return res;
             }
-            var pgCount = countPdfPagesInProbeRect(probeRect, pdfFile);
+            var pgCount = countPdfPagesInProbeRect(probeRect, pdfFile, true);
             res.valid = true;
             res.pageCount = pgCount;
             res.firstDim = m;
@@ -3100,6 +3268,103 @@ var SCRIPT_VERSION = "v8.08";
             }
         }
         return null;
+    }
+
+    var FACE_SUBDIR_RE = /^(face|faces|front|fronts|\u043b\u0438\u0446\u043e|\u043b\u0438\u0446\u0430|\u0430\u0432\u0435\u0440\u0441)$/i;
+    var BACK_SUBDIR_RE = /^(back|backs|rear|reverse|\u043e\u0431\u043e\u0440\u043e\u0442|\u043e\u0431\u043e\u0440\u043e\u0442\u044b|\u0440\u0435\u0432\u0435\u0440\u0441)$/i;
+    var SIDE_AFFIX_PREFIX_RE = /^[\s_\-.]*(?:face|faces|front|fronts|\u043b\u0438\u0446\u043e|\u0430\u0432\u0435\u0440\u0441|back|backs|rear|reverse|\u043e\u0431\u043e\u0440\u043e\u0442|\u0440\u0435\u0432\u0435\u0440\u0441)[\s_\-.]+/i;
+    var SIDE_AFFIX_SUFFIX_RE = /[\s_\-.]+(?:face|faces|front|fronts|\u043b\u0438\u0446\u043e|\u0430\u0432\u0435\u0440\u0441|back|backs|rear|reverse|\u043e\u0431\u043e\u0440\u043e\u0442|\u0440\u0435\u0432\u0435\u0440\u0441)[\s_\-.]*$/i;
+
+    function detectFaceBackSubfolders(rootFolder) {
+        if (!rootFolder || !rootFolder.exists) return null;
+        var all = null;
+        try { all = rootFolder.getFiles(); } catch (eGF) { all = null; }
+        if (!all || !all.length) return null;
+
+        var faceDir = null, backDir = null;
+        var faceLabel = "", backLabel = "";
+
+        for (var i = 0; i < all.length; i++) {
+            var entry = all[i];
+            if (!entry || entry.hidden) continue;
+            var nm = String(entry.name || "");
+            if (!nm || nm.indexOf(".") === 0 || nm.indexOf("._") === 0 || nm === "__MACOSX") continue;
+
+            var isDir = (entry instanceof Folder);
+            if (!isDir) {
+                try {
+                    if (entry.length === -1) {
+                        var subChk = new Folder(entry.fsName).getFiles();
+                        if (subChk && typeof subChk.length === "number") isDir = true;
+                    }
+                } catch (eChkD) {}
+            }
+            if (!isDir) continue;
+
+            var cleanNm = "";
+            try { cleanNm = File.decode(nm); } catch (eDN) { cleanNm = nm; }
+            var trimmed = String(cleanNm || "").replace(/^[\s_\-.]+|[\s_\-.]+$/g, "");
+            if (!trimmed) continue;
+
+            var dirObj = (entry instanceof Folder) ? entry : new Folder(entry.fsName);
+            if (!faceDir && FACE_SUBDIR_RE.test(trimmed)) {
+                faceDir = dirObj;
+                faceLabel = cleanNm;
+            } else if (!backDir && BACK_SUBDIR_RE.test(trimmed)) {
+                backDir = dirObj;
+                backLabel = cleanNm;
+            }
+        }
+
+        if (faceDir && backDir) {
+            return {
+                faceFolder: faceDir,
+                backFolder: backDir,
+                faceLabel: faceLabel,
+                backLabel: backLabel
+            };
+        }
+        return null;
+    }
+
+    function extractFaceBackStemKeys(relPathStr) {
+        var norm = String(relPathStr || "").replace(/\\/g, "/").replace(/^\s+|\s+$/g, "");
+        var noExt = norm.replace(/\.[^.\/]+$/, "");
+        var relStem = noExt.toLowerCase().replace(/\u0451/g, "\u0435");
+        var slashIdx = relStem.lastIndexOf("/");
+        var baseStem = (slashIdx >= 0) ? relStem.substring(slashIdx + 1) : relStem;
+        var stripped = baseStem.replace(SIDE_AFFIX_PREFIX_RE, "").replace(SIDE_AFFIX_SUFFIX_RE, "").replace(/^\s+|\s+$/g, "");
+        return {
+            relStem: relStem,
+            baseStem: baseStem,
+            strippedStem: stripped || baseStem
+        };
+    }
+
+    function cloneInspectedItem(it, newShortNum) {
+        return {
+            file: it.file,
+            fileKey: it.fileKey,
+            cleanName: it.cleanName,
+            relPrefix: it.relPrefix,
+            sideRelName: it.sideRelName || "",
+            fbRole: it.fbRole || "",
+            depth: it.depth,
+            pageNum: it.pageNum,
+            isRaster: it.isRaster,
+            measuredDim: it.measuredDim,
+            wMM: it.wMM,
+            hMM: it.hMM,
+            pxW: it.pxW,
+            pxH: it.pxH,
+            exifMs: it.exifMs,
+            createdMs: it.createdMs,
+            modifiedMs: it.modifiedMs,
+            label: it.label,
+            shortNum: (newShortNum !== undefined) ? newShortNum : it.shortNum,
+            hasExplicitBack: false,
+            pairedBack: null
+        };
     }
 
     function scanFolderSupportedFiles(rootFolder, maxDepth) {
@@ -3186,14 +3451,58 @@ var SCRIPT_VERSION = "v8.08";
             matchedFilesCount: 0,
             exifFilesCount: 0,
             isPhotoBatch: false,
+            isFaceBackFolders: false,
+            faceBackMode: "",
+            backItemsCount: 0,
+            matchedBackPairsCount: 0,
+            unmatchedFaceFiles: [],
             mismatchedFiles: [],
             brokenFiles: []
         };
         if (!folder || !folder.exists) return res;
 
-        var scanRes = scanFolderSupportedFiles(folder, maxSubfolderDepth || 0);
-        var entries = scanRes.entries;
-        res.subfolderCount = scanRes.subfolderCount;
+        var entries = [];
+        var fbDirs = detectFaceBackSubfolders(folder);
+        if (fbDirs) {
+            var innerDepth = (maxSubfolderDepth && maxSubfolderDepth > 1) ? (maxSubfolderDepth - 1) : 0;
+            var faceScan = scanFolderSupportedFiles(fbDirs.faceFolder, innerDepth);
+            var backScan = scanFolderSupportedFiles(fbDirs.backFolder, innerDepth);
+            if (faceScan.entries.length > 0 && backScan.entries.length > 0) {
+                res.isFaceBackFolders = true;
+                res.subfolderCount = 2 + faceScan.subfolderCount + backScan.subfolderCount;
+                for (var fei = 0; fei < faceScan.entries.length; fei++) {
+                    var fe = faceScan.entries[fei];
+                    var fBase = "";
+                    try { fBase = File.decode(fe.file.name); } catch (eFB1) { fBase = fe.file.name; }
+                    entries.push({
+                        file: fe.file,
+                        relPrefix: fe.relPrefix ? (fbDirs.faceLabel + "/" + fe.relPrefix) : fbDirs.faceLabel,
+                        sideRelName: fe.relPrefix ? (fe.relPrefix + "/" + fBase) : fBase,
+                        fbRole: "face",
+                        depth: (fe.depth || 0) + 1
+                    });
+                }
+                for (var bei = 0; bei < backScan.entries.length; bei++) {
+                    var be = backScan.entries[bei];
+                    var bBase = "";
+                    try { bBase = File.decode(be.file.name); } catch (eFB2) { bBase = be.file.name; }
+                    entries.push({
+                        file: be.file,
+                        relPrefix: be.relPrefix ? (fbDirs.backLabel + "/" + be.relPrefix) : fbDirs.backLabel,
+                        sideRelName: be.relPrefix ? (be.relPrefix + "/" + bBase) : bBase,
+                        fbRole: "back",
+                        depth: (be.depth || 0) + 1
+                    });
+                }
+            }
+        }
+
+        if (!res.isFaceBackFolders) {
+            var scanRes = scanFolderSupportedFiles(folder, maxSubfolderDepth || 0);
+            entries = scanRes.entries;
+            res.subfolderCount = scanRes.subfolderCount;
+        }
+
         for (var ei = 0; ei < entries.length; ei++) res.files.push(entries[ei].file);
         if (entries.length === 0) return res;
 
@@ -3202,7 +3511,7 @@ var SCRIPT_VERSION = "v8.08";
         function ensureProbeRect() {
             if (!probeDoc) {
                 probeDoc = createHiddenProbeDoc();
-                probeRect = probeDoc.pages[0].rectangles.add();
+                probeRect = probeDoc.pages.item(0).rectangles.add();
             }
             return probeRect;
         }
@@ -3210,11 +3519,13 @@ var SCRIPT_VERSION = "v8.08";
         try {
             var seqNum = 1;
             var fallbackFirstDim = null;
+            var backProbedCount = 0;
 
             for (var i = 0; i < entries.length; i++) {
                 var entryObj = entries[i];
                 var f = entryObj.file;
                 var isRast = isRasterFile(f);
+                var isBackEntry = (entryObj.fbRole === "back");
 
                 var baseClean = "";
                 try { baseClean = File.decode(f.name); } catch (eN) { baseClean = f.name; }
@@ -3222,10 +3533,11 @@ var SCRIPT_VERSION = "v8.08";
 
                 // Fast binary header check works on ALL JPG/PNG files in sub-millisecond time!
                 var fastM = isRast ? fastMeasureJpegOrPng(f) : null;
-                var shouldProbeInDesign = (!fastM) && ((!fallbackFirstDim) || deepVerifyAll || (i < 12));
+                var shouldProbeInDesign = (!fastM) && ((!fallbackFirstDim) || deepVerifyAll || (i < 12) || (isBackEntry && backProbedCount < 4));
                 var m = fastM;
                 if (!m && shouldProbeInDesign) {
                     m = measureGraphicInProbeRect(ensureProbeRect(), f, 1);
+                    if (isBackEntry) backProbedCount++;
                 }
 
                 if (m && !m.valid) {
@@ -3241,7 +3553,7 @@ var SCRIPT_VERSION = "v8.08";
                 if (exifMs > 0) res.exifFilesCount++;
                 res.totalScannedFiles++;
 
-                var pgCount = isPdfLikeFile(f) ? countPdfPagesInProbeRect(ensureProbeRect(), f) : 1;
+                var pgCount = isPdfLikeFile(f) ? countPdfPagesInProbeRect(ensureProbeRect(), f, Boolean(m && m.valid)) : 1;
                 if (pgCount > 1) res.multiPagePdfs++;
 
                 var itemW = (m && m.valid) ? m.widthMM : (fallbackFirstDim ? fallbackFirstDim.widthMM : 0);
@@ -3253,6 +3565,8 @@ var SCRIPT_VERSION = "v8.08";
                         fileKey: f.fsName,
                         cleanName: cleanName,
                         relPrefix: entryObj.relPrefix || "",
+                        sideRelName: entryObj.sideRelName || baseClean,
+                        fbRole: entryObj.fbRole || "",
                         depth: entryObj.depth || 0,
                         pageNum: p,
                         isRaster: isRast,
@@ -3282,6 +3596,185 @@ var SCRIPT_VERSION = "v8.08";
         if (!rawRes) return rawRes;
         var all = rawRes.allItems || [];
         var dfOn = Boolean(dateFilterCfg && dateFilterCfg.enabled);
+
+        if (rawRes.isFaceBackFolders) {
+            var faceMatched = [];
+            var backPool = [];
+            var seenFBFiles = {};
+            var seenFBSubdirs = {};
+            var fbPdfCnt = 0, fbRastCnt = 0, fbMatchedFileCnt = 0;
+            var fbFirstDim = null, fbPreciseDim = null, fbRefW = 0, fbRefH = 0;
+            var fbMismatches = [];
+            var seenFBMismatch = {};
+            var fbAllNormPhotos = true;
+            var faceSeq = 1;
+
+            for (var fbi = 0; fbi < all.length; fbi++) {
+                var fbIt = all[fbi];
+                var isBackRole = (fbIt.fbRole === "back");
+                if (!isBackRole && dfOn && !doesItemMatchDateFilter(fbIt, dateFilterCfg)) continue;
+
+                if (isBackRole) {
+                    backPool.push(cloneInspectedItem(fbIt, fbIt.shortNum));
+                } else {
+                    faceMatched.push(cloneInspectedItem(fbIt, faceSeq++));
+                }
+
+                var fbk = fbIt.fileKey || (fbIt.file ? fbIt.file.fsName : String(fbi));
+                if (!seenFBFiles[fbk]) {
+                    seenFBFiles[fbk] = true;
+                    fbMatchedFileCnt++;
+                    if (fbIt.isRaster) fbRastCnt++;
+                    else {
+                        fbPdfCnt++;
+                        fbAllNormPhotos = false;
+                    }
+                    if (fbIt.depth > 0 && fbIt.relPrefix) seenFBSubdirs[fbIt.relPrefix] = true;
+
+                    var fbMd = fbIt.measuredDim;
+                    if (fbMd && fbMd.valid) {
+                        if (!fbMd.normalized300 || (fbMd.pxW < 1200 && fbMd.pxH < 1200)) {
+                            fbAllNormPhotos = false;
+                        }
+                        if (!fbPreciseDim && !fbMd.normalized300) {
+                            fbPreciseDim = fbMd;
+                        }
+                        if (!fbFirstDim) {
+                            fbFirstDim = fbMd;
+                            fbRefW = fbMd.widthMM;
+                            fbRefH = fbMd.heightMM;
+                        }
+                    }
+                }
+            }
+
+            if (fbPreciseDim) {
+                fbFirstDim = fbPreciseDim;
+                fbRefW = fbPreciseDim.widthMM;
+                fbRefH = fbPreciseDim.heightMM;
+            }
+            if (!fbFirstDim && (faceMatched.length > 0 || backPool.length > 0)) {
+                for (var fbf = 0; fbf < all.length; fbf++) {
+                    if (all[fbf].measuredDim && all[fbf].measuredDim.valid) {
+                        fbFirstDim = all[fbf].measuredDim;
+                        fbRefW = fbFirstDim.widthMM;
+                        fbRefH = fbFirstDim.heightMM;
+                        break;
+                    }
+                }
+            }
+
+            // Check dimension consistency across both face & back files against chosen reference size
+            if (fbFirstDim) {
+                var activeItems = faceMatched.concat(backPool);
+                for (var cmi = 0; cmi < activeItems.length; cmi++) {
+                    var cmIt = activeItems[cmi];
+                    var cmKey = cmIt.fileKey || cmIt.cleanName;
+                    var cmMd = cmIt.measuredDim;
+                    if (cmMd && cmMd.valid && !seenFBMismatch[cmKey]) {
+                        var okDir = (Math.abs(cmMd.widthMM - fbRefW) <= 1.2 && Math.abs(cmMd.heightMM - fbRefH) <= 1.2);
+                        var okRot = autoRotAllowsSwap && (Math.abs(cmMd.widthMM - fbRefH) <= 1.2 && Math.abs(cmMd.heightMM - fbRefW) <= 1.2);
+                        if (!okDir && !okRot) {
+                            seenFBMismatch[cmKey] = true;
+                            fbMismatches.push(cmIt.cleanName + " (" + cmMd.widthMM + "\u00d7" + cmMd.heightMM + " mm)");
+                        }
+                    }
+                }
+            }
+
+            // Pair face items with back items:
+            // - If backPool has 1 item -> shared common back for every face
+            // - Else -> match each face to back by filename stem (ignoring extension / _face / _back suffixes)
+            var fbMode = (backPool.length === 1) ? "common" : "by_name";
+            var pairedCnt = 0;
+            var unmatchedFaces = [];
+
+            if (backPool.length === 1) {
+                for (var pfi = 0; pfi < faceMatched.length; pfi++) {
+                    faceMatched[pfi].hasExplicitBack = true;
+                    faceMatched[pfi].pairedBack = cloneInspectedItem(backPool[0], 1);
+                    pairedCnt++;
+                }
+            } else if (backPool.length > 1) {
+                var mapRelPage = {}, mapRelFirst = {};
+                var mapBasePage = {}, mapBaseFirst = {};
+                var mapStripPage = {}, mapStripFirst = {};
+
+                for (var bi = 0; bi < backPool.length; bi++) {
+                    var bItem = backPool[bi];
+                    var bKeys = extractFaceBackStemKeys(bItem.sideRelName || bItem.cleanName);
+                    var pgSuf = "#" + String(bItem.pageNum || 1);
+
+                    if (bKeys.relStem) {
+                        if (!mapRelPage[bKeys.relStem + pgSuf]) mapRelPage[bKeys.relStem + pgSuf] = bItem;
+                        if (!mapRelFirst[bKeys.relStem]) mapRelFirst[bKeys.relStem] = bItem;
+                    }
+                    if (bKeys.baseStem) {
+                        if (!mapBasePage[bKeys.baseStem + pgSuf]) mapBasePage[bKeys.baseStem + pgSuf] = bItem;
+                        if (!mapBaseFirst[bKeys.baseStem]) mapBaseFirst[bKeys.baseStem] = bItem;
+                    }
+                    if (bKeys.strippedStem) {
+                        if (!mapStripPage[bKeys.strippedStem + pgSuf]) mapStripPage[bKeys.strippedStem + pgSuf] = bItem;
+                        if (!mapStripFirst[bKeys.strippedStem]) mapStripFirst[bKeys.strippedStem] = bItem;
+                    }
+                }
+
+                for (var mfi = 0; mfi < faceMatched.length; mfi++) {
+                    var fItem = faceMatched[mfi];
+                    var fKeys = extractFaceBackStemKeys(fItem.sideRelName || fItem.cleanName);
+                    var fPgSuf = "#" + String(fItem.pageNum || 1);
+
+                    var foundBack =
+                        mapRelPage[fKeys.relStem + fPgSuf] ||
+                        mapRelFirst[fKeys.relStem] ||
+                        mapBasePage[fKeys.baseStem + fPgSuf] ||
+                        mapBaseFirst[fKeys.baseStem] ||
+                        mapStripPage[fKeys.strippedStem + fPgSuf] ||
+                        mapStripFirst[fKeys.strippedStem] ||
+                        null;
+
+                    fItem.hasExplicitBack = true;
+                    if (foundBack) {
+                        fItem.pairedBack = cloneInspectedItem(foundBack, fItem.shortNum);
+                        pairedCnt++;
+                    } else {
+                        fItem.pairedBack = null;
+                        unmatchedFaces.push(fItem.sideRelName || fItem.cleanName);
+                    }
+                }
+            }
+
+            var fbSdCnt = 0;
+            for (var fbsk in seenFBSubdirs) {
+                if (seenFBSubdirs.hasOwnProperty(fbsk)) fbSdCnt++;
+            }
+            var fbPhotoBatch = Boolean(fbPdfCnt === 0 && fbRastCnt > 0 && fbFirstDim && fbAllNormPhotos);
+
+            return {
+                valid: (faceMatched.length > 0 && fbFirstDim !== null),
+                folder: rawRes.folder,
+                files: rawRes.files,
+                allItems: all,
+                items: faceMatched,
+                firstDim: fbFirstDim,
+                pdfCount: fbPdfCnt,
+                rasterCount: fbRastCnt,
+                subfolderCount: fbSdCnt,
+                multiPagePdfs: rawRes.multiPagePdfs,
+                totalScannedFiles: rawRes.totalScannedFiles || 0,
+                matchedFilesCount: fbMatchedFileCnt,
+                exifFilesCount: rawRes.exifFilesCount || 0,
+                dateFilterActive: dfOn,
+                isPhotoBatch: fbPhotoBatch,
+                isFaceBackFolders: true,
+                faceBackMode: fbMode,
+                backItemsCount: backPool.length,
+                matchedBackPairsCount: pairedCnt,
+                unmatchedFaceFiles: unmatchedFaces,
+                mismatchedFiles: fbPhotoBatch ? [] : fbMismatches,
+                brokenFiles: rawRes.brokenFiles || []
+            };
+        }
 
         var matched = [];
         var seenFiles = {};
@@ -3382,6 +3875,11 @@ var SCRIPT_VERSION = "v8.08";
             exifFilesCount: rawRes.exifFilesCount || 0,
             dateFilterActive: dfOn,
             isPhotoBatch: isPhotoBatch,
+            isFaceBackFolders: false,
+            faceBackMode: "",
+            backItemsCount: 0,
+            matchedBackPairsCount: 0,
+            unmatchedFaceFiles: [],
             mismatchedFiles: isPhotoBatch ? [] : rawMismatches,
             brokenFiles: rawRes.brokenFiles || []
         };
@@ -3883,6 +4381,7 @@ var SCRIPT_VERSION = "v8.08";
 
         // 2. Pair Front/Back records (preserving size group!) and expand by Copies
         var oddParityWarning = false;
+        var hasExplicitMultiFB = Boolean(itemSpecs.length > 0 && itemSpecs[0].item && itemSpecs[0].item.hasExplicitBack);
         if (sidesIdx === 0) {
             for (var s0 = 0; s0 < itemSpecs.length; s0++) {
                 var isp0 = itemSpecs[s0];
@@ -3897,6 +4396,22 @@ var SCRIPT_VERSION = "v8.08";
                         cellLabel: isp0.spec.cellLabel
                     });
                     isp0.group.itemCount++;
+                }
+            }
+        } else if (hasExplicitMultiFB) {
+            for (var sfbM = 0; sfbM < itemSpecs.length; sfbM++) {
+                var ispFB = itemSpecs[sfbM];
+                for (var cpFB = 0; cpFB < copies; cpFB++) {
+                    ispFB.group.records.push({
+                        front: ispFB.item,
+                        back: ispFB.item.pairedBack || null,
+                        kindId: ispFB.group.kindId,
+                        minU: ispFB.spec.minU,
+                        maxU: ispFB.spec.maxU,
+                        trimLabel: ispFB.spec.trimLabel,
+                        cellLabel: ispFB.spec.cellLabel
+                    });
+                    ispFB.group.itemCount++;
                 }
             }
         } else if (sidesIdx === 1) {
@@ -4209,11 +4724,21 @@ var SCRIPT_VERSION = "v8.08";
         // 1. Pair items into Front/Back logical records
         var baseRecords = [];
         var oddParityWarning = false;
+        var hasExplicitFaceBack = Boolean(usable.length > 0 && usable[0] && usable[0].hasExplicitBack);
 
         if (sidesIdx === 0) {
             // 4+0 Simplex
             for (var s0 = 0; s0 < usable.length; s0++) {
                 baseRecords.push({ front: usable[s0], back: null, kindId: s0 });
+            }
+        } else if (hasExplicitFaceBack) {
+            // 4+4 Explicit Face/Back subfolder pairing (1 shared back OR matched by filename)
+            for (var sfb = 0; sfb < usable.length; sfb++) {
+                baseRecords.push({
+                    front: usable[sfb],
+                    back: usable[sfb].pairedBack || null,
+                    kindId: sfb
+                });
             }
         } else if (sidesIdx === 1) {
             // 4+4 Pairs (1-2, 3-4, ...)
@@ -4804,11 +5329,10 @@ var SCRIPT_VERSION = "v8.08";
 
         var symRect = null;
         try {
-            var M = Math.max(sheetW, sheetH) + 120;
-            var cx = sheetW / 2.0;
-            var cy = sheetH / 2.0;
+            // Exact sheet-centered symmetric bounding box (fits comfortably inside 20 mm pasteboard!)
+            var padSym = (sheetW < 30 && sheetH < 30) ? 0.5 : 14;
             symRect = layerObj ? targetPage.rectangles.add(layerObj) : targetPage.rectangles.add();
-            symRect.geometricBounds = [cy - M, cx - M, cy + M, cx + M];
+            symRect.geometricBounds = [-padSym, -padSym, sheetH + padSym, sheetW + padSym];
             applyNoStrokeNoFill(symRect, targetPage.parent.parent);
             valid.push(symRect);
 
@@ -5172,9 +5696,10 @@ var SCRIPT_VERSION = "v8.08";
         doc.viewPreferences.verticalMeasurementUnits = targetUnits;
         doc.viewPreferences.rulerOrigin = RulerOrigin.PAGE_ORIGIN;
         try { doc.zeroPoint = [0, 0]; } catch (eZ) {}
+        var compactPB = p.useInches ? mmToIn(20, 3) : 20;
         try {
-            var safePB = Math.max(p.useInches ? 14 : 350, Math.max(p.sheetW, p.sheetH) * 1.25);
-            doc.pasteboardPreferences.pasteboardMargins = [safePB, safePB];
+            var buildPB = (p.rotBack180 && p.markSpace + 4 > compactPB) ? (p.markSpace + 6) : compactPB;
+            doc.pasteboardPreferences.pasteboardMargins = [buildPB, buildPB];
         } catch (ePB) {}
 
         var totalFlats = plan.flats.length;
@@ -5297,6 +5822,9 @@ var SCRIPT_VERSION = "v8.08";
                     rotateItemsAroundSheetCenter(page, markItems, p.sheetW, p.sheetH, marksLayer);
                 }
             }
+            try {
+                doc.pasteboardPreferences.pasteboardMargins = [compactPB, compactPB];
+            } catch (ePB2) {}
         } finally {
             app.scriptPreferences.enableRedraw = true;
         }
@@ -5325,6 +5853,8 @@ var SCRIPT_VERSION = "v8.08";
             resolveAutoCellSizeForItem: resolveAutoCellSizeForItem,
             packOneGuillotineSheet: packOneGuillotineSheet,
             executeFastImposition: executeFastImposition,
+            detectFaceBackSubfolders: detectFaceBackSubfolders,
+            extractFaceBackStemKeys: extractFaceBackStemKeys,
             inspectFolderSource: inspectFolderSource,
             filterFolderInspectionByDate: filterFolderInspectionByDate,
             doesItemMatchDateFilter: doesItemMatchDateFilter,
@@ -5332,6 +5862,8 @@ var SCRIPT_VERSION = "v8.08";
             subtractMonthsYMD: subtractMonthsYMD,
             subtractDaysYMD: subtractDaysYMD,
             inspectSinglePdfSource: inspectSinglePdfSource,
+            extractPdfPageCandidatesBinary: extractPdfPageCandidatesBinary,
+            countPdfPagesInProbeRect: countPdfPagesInProbeRect,
             fastMeasureJpegOrPng: fastMeasureJpegOrPng,
             sanitizeRasterForInDesign: sanitizeRasterForInDesign,
             detectExistingPathKind: detectExistingPathKind,
@@ -5382,6 +5914,11 @@ var SCRIPT_VERSION = "v8.08";
         exifFilesCount: 0,
         dateFilterActive: false,
         isPhotoBatch: false,
+        isFaceBackFolders: false,
+        faceBackMode: "",
+        backItemsCount: 0,
+        matchedBackPairsCount: 0,
+        unmatchedFaceFiles: [],
         mismatchedFiles: [],
         brokenFiles: [],
         deepChecked: false
@@ -5930,7 +6467,8 @@ var SCRIPT_VERSION = "v8.08";
 
         chkSubfolders.enabled = (sourceMode === "folder");
         btnDateFilter.enabled = (sourceMode === "folder");
-        btnCheckFiles.enabled = (sourceMode === "folder" && currentFolder !== null && currentFolder.exists);
+        var hasRememberedDir = Boolean(lastRememberedFolderPath && !isSourcePlaceholderText(txtSourcePath.text));
+        btnCheckFiles.enabled = (sourceMode === "folder" && ((currentFolder !== null && currentFolder.exists) || hasRememberedDir));
     }
 
     function calcAutoGridDimensions(sW, sH, cW, cH, gX, gY, markSpace) {
@@ -6107,6 +6645,9 @@ var SCRIPT_VERSION = "v8.08";
             if (sourceState.brokenFiles.length > 0) {
                 folderWarnings.push(fmtLoc(L.warn_broken_files, sourceState.brokenFiles.length));
             }
+            if (p.sidesIdx > 0 && sourceState.isFaceBackFolders && sourceState.unmatchedFaceFiles && sourceState.unmatchedFaceFiles.length > 0) {
+                folderWarnings.push(fmtLoc(L.warn_unmatched_backs, sourceState.unmatchedFaceFiles.length, sourceState.unmatchedFaceFiles.slice(0, 5).join(", ")));
+            }
             if (!plan.isMultiSize && sourceState.mismatchedFiles.length > 0) {
                 folderWarnings.push(fmtLoc(L.warn_mixed_dims, sourceState.mismatchedFiles.length));
             }
@@ -6176,19 +6717,28 @@ var SCRIPT_VERSION = "v8.08";
                 if (sourceState.dateFilterActive && sourceState.totalScannedFiles > 0) {
                     breakdown += fmtLoc(L.src_date_filtered_lbl, sourceState.matchedFilesCount, sourceState.totalScannedFiles);
                 }
-                if (sourceState.subfolderCount > 0) {
-                    breakdown += L.src_subdirs_lbl + sourceState.subfolderCount;
-                }
-                if (sourceState.items.length !== totalFilesCount) {
-                    breakdown += L.src_pages_lbl + sourceState.items.length;
+                if (sourceState.isFaceBackFolders) {
+                    if (sourceState.faceBackMode === "common") {
+                        breakdown += fmtLoc(L.src_fb_common_lbl, sourceState.items.length);
+                    } else {
+                        breakdown += fmtLoc(L.src_fb_paired_lbl, sourceState.matchedBackPairsCount, sourceState.items.length);
+                    }
+                } else {
+                    if (sourceState.subfolderCount > 0) {
+                        breakdown += L.src_subdirs_lbl + sourceState.subfolderCount;
+                    }
+                    if (sourceState.items.length !== totalFilesCount) {
+                        breakdown += L.src_pages_lbl + sourceState.items.length;
+                    }
                 }
                 if (rotCount > 0 && !(p.multiSizeMode > 0)) {
                     breakdown += L.src_rot_lbl + rotCount;
                 }
                 var misCount = (p.multiSizeMode > 0) ? 0 : sourceState.mismatchedFiles.length;
-                if (sourceState.brokenFiles.length > 0 || misCount > 0) {
+                var unmCount = (p.sidesIdx > 0 && sourceState.isFaceBackFolders && sourceState.unmatchedFaceFiles) ? sourceState.unmatchedFaceFiles.length : 0;
+                if (sourceState.brokenFiles.length > 0 || misCount > 0 || unmCount > 0) {
                     stripSourceStatus.setStatus(
-                        fmtLoc(L.src_warn_dir, totalFilesCount, breakdown, (misCount + sourceState.brokenFiles.length)),
+                        fmtLoc(L.src_warn_dir, totalFilesCount, breakdown, (misCount + sourceState.brokenFiles.length + unmCount)),
                         "warn"
                     );
                 } else {
@@ -6656,6 +7206,11 @@ var SCRIPT_VERSION = "v8.08";
             exifFilesCount: dirRes.exifFilesCount || 0,
             dateFilterActive: Boolean(dirRes.dateFilterActive),
             isPhotoBatch: Boolean(dirRes.isPhotoBatch),
+            isFaceBackFolders: Boolean(dirRes.isFaceBackFolders),
+            faceBackMode: dirRes.faceBackMode || "",
+            backItemsCount: dirRes.backItemsCount || 0,
+            matchedBackPairsCount: dirRes.matchedBackPairsCount || 0,
+            unmatchedFaceFiles: dirRes.unmatchedFaceFiles || [],
             mismatchedFiles: dirRes.mismatchedFiles || [],
             brokenFiles: dirRes.brokenFiles || [],
             deepChecked: Boolean(deepCheck)
@@ -6676,6 +7231,10 @@ var SCRIPT_VERSION = "v8.08";
         } else {
             editTotalItems.text = String(dirRes.items.length);
             if (applyDims) {
+                // Auto-enable 4+4 Duplex mode when a folder with face/back subfolders is selected!
+                if (dirRes.isFaceBackFolders && ddlSides) {
+                    ddlSides.selection = (dirRes.faceBackMode === "common") ? 2 : 1;
+                }
                 // Do NOT overwrite user's chosen print cell size (e.g. 10x15 + 2mm bleed = 104x154) when loading raw camera/phone photos!
                 if (!dirRes.isPhotoBatch) {
                     applyMeasuredDimToInputs(dirRes.firstDim);
@@ -6710,8 +7269,9 @@ var SCRIPT_VERSION = "v8.08";
         if (sourceMode === "pdf") {
             btnBrowseSource.text = L.btn_browse_pdf;
             if (!currentPdfFile || !currentPdfFile.exists) {
-                setSourcePathFieldText(L.no_source_pdf);
-                sourceState = { allItems: [], items: [], firstDim: null, pdfCount: 0, rasterCount: 0, subfolderCount: 0, multiPagePdfs: 0, totalScannedFiles: 0, matchedFilesCount: 0, exifFilesCount: 0, dateFilterActive: false, isPhotoBatch: false, mismatchedFiles: [], brokenFiles: [], deepChecked: false };
+                var remPdf = lastRememberedPdfPath ? new File(lastRememberedPdfPath) : null;
+                setSourcePathFieldText((remPdf && remPdf.exists) ? remPdf.fsName : L.no_source_pdf);
+                sourceState = { allItems: [], items: [], firstDim: null, pdfCount: 0, rasterCount: 0, subfolderCount: 0, multiPagePdfs: 0, totalScannedFiles: 0, matchedFilesCount: 0, exifFilesCount: 0, dateFilterActive: false, isPhotoBatch: false, isFaceBackFolders: false, faceBackMode: "", backItemsCount: 0, matchedBackPairsCount: 0, unmatchedFaceFiles: [], mismatchedFiles: [], brokenFiles: [], deepChecked: false };
                 stripSourceStatus.setStatus(L.src_info_pdf, "info");
                 updateAllCalculations();
                 return;
@@ -6739,9 +7299,10 @@ var SCRIPT_VERSION = "v8.08";
         } else {
             btnBrowseSource.text = L.btn_browse_dir;
             if (!currentFolder || !currentFolder.exists) {
-                setSourcePathFieldText(L.no_source_dir);
+                var remDir = lastRememberedFolderPath ? new Folder(lastRememberedFolderPath) : null;
+                setSourcePathFieldText((remDir && remDir.exists) ? remDir.fsName : L.no_source_dir);
                 lastRawFolderRes = null;
-                sourceState = { allItems: [], items: [], firstDim: null, pdfCount: 0, rasterCount: 0, subfolderCount: 0, multiPagePdfs: 0, totalScannedFiles: 0, matchedFilesCount: 0, exifFilesCount: 0, dateFilterActive: false, isPhotoBatch: false, mismatchedFiles: [], brokenFiles: [], deepChecked: false };
+                sourceState = { allItems: [], items: [], firstDim: null, pdfCount: 0, rasterCount: 0, subfolderCount: 0, multiPagePdfs: 0, totalScannedFiles: 0, matchedFilesCount: 0, exifFilesCount: 0, dateFilterActive: false, isPhotoBatch: false, isFaceBackFolders: false, faceBackMode: "", backItemsCount: 0, matchedBackPairsCount: 0, unmatchedFaceFiles: [], mismatchedFiles: [], brokenFiles: [], deepChecked: false };
                 stripSourceStatus.setStatus(L.src_info_dir, "info");
                 updateAllCalculations();
                 return;
@@ -6780,6 +7341,7 @@ var SCRIPT_VERSION = "v8.08";
             currentFolder = det.folder;
             lastRememberedFolderPath = det.folder.fsName;
             refreshSourceInspection(true, false);
+            persistCurrentState();
             return true;
         }
         if (det && det.kind === "file") {
@@ -6792,6 +7354,7 @@ var SCRIPT_VERSION = "v8.08";
                 currentPdfFile = det.file;
                 lastRememberedPdfPath = det.file.fsName;
                 refreshSourceInspection(true, false);
+                persistCurrentState();
                 return true;
             }
             if (SUPPORTED_FILE_RE.test(det.file.name) && det.file.parent && det.file.parent.exists) {
@@ -6803,6 +7366,7 @@ var SCRIPT_VERSION = "v8.08";
                 currentFolder = det.file.parent;
                 lastRememberedFolderPath = currentFolder.fsName;
                 refreshSourceInspection(true, false);
+                persistCurrentState();
                 return true;
             }
         }
@@ -6823,9 +7387,11 @@ var SCRIPT_VERSION = "v8.08";
         var clean = sanitizeInputPath(txtSourcePath.text);
         if (!clean) {
             if (sourceMode === "pdf") {
-                setSourcePathFieldText((currentPdfFile && currentPdfFile.exists) ? currentPdfFile.fsName : L.no_source_pdf);
+                var remP = lastRememberedPdfPath ? new File(lastRememberedPdfPath) : null;
+                setSourcePathFieldText((currentPdfFile && currentPdfFile.exists) ? currentPdfFile.fsName : ((remP && remP.exists) ? remP.fsName : L.no_source_pdf));
             } else {
-                setSourcePathFieldText((currentFolder && currentFolder.exists) ? currentFolder.fsName : L.no_source_dir);
+                var remD = lastRememberedFolderPath ? new Folder(lastRememberedFolderPath) : null;
+                setSourcePathFieldText((currentFolder && currentFolder.exists) ? currentFolder.fsName : ((remD && remD.exists) ? remD.fsName : L.no_source_dir));
             }
         } else {
             tryApplyManualPathInput(clean, true, false);
@@ -6891,6 +7457,7 @@ var SCRIPT_VERSION = "v8.08";
                 currentPdfFile = chosenPdf;
                 lastRememberedPdfPath = chosenPdf.fsName;
                 refreshSourceInspection(true, false);
+                persistCurrentState();
             }
         } else {
             var startDir = null;
@@ -6909,6 +7476,7 @@ var SCRIPT_VERSION = "v8.08";
                 currentFolder = chosenDir;
                 lastRememberedFolderPath = chosenDir.fsName;
                 refreshSourceInspection(true, false);
+                persistCurrentState();
             }
         }
     };
@@ -7520,7 +8088,8 @@ var SCRIPT_VERSION = "v8.08";
         tryApplyManualPathInput(txtSourcePath.text, false, false);
         if (sourceMode !== "folder" || !currentFolder || !currentFolder.exists) return;
         refreshSourceInspection(false, true);
-        if (sourceState.brokenFiles.length === 0 && sourceState.mismatchedFiles.length === 0) {
+        var unmArr = (sourceState.isFaceBackFolders && sourceState.unmatchedFaceFiles) ? sourceState.unmatchedFaceFiles : [];
+        if (sourceState.brokenFiles.length === 0 && sourceState.mismatchedFiles.length === 0 && unmArr.length === 0) {
             alert(
                 fmtLoc(L.msg_preflight_ok, (sourceState.pdfCount + sourceState.rasterCount), sourceState.items.length),
                 L.title_preflight
@@ -7529,6 +8098,9 @@ var SCRIPT_VERSION = "v8.08";
             var msg = [];
             if (sourceState.brokenFiles.length > 0) {
                 msg.push(fmtLoc(L.msg_preflight_broken, sourceState.brokenFiles.length, sourceState.brokenFiles.slice(0, 10).join("\n  • ")));
+            }
+            if (unmArr.length > 0) {
+                msg.push(fmtLoc(L.warn_unmatched_backs, unmArr.length, unmArr.slice(0, 10).join(", ")));
             }
             if (sourceState.mismatchedFiles.length > 0) {
                 msg.push(fmtLoc(L.msg_preflight_mismatch, sourceState.mismatchedFiles.length, sourceState.mismatchedFiles.slice(0, 10).join("\n  • ")));
@@ -8130,6 +8702,9 @@ var SCRIPT_VERSION = "v8.08";
             if (sourceState.brokenFiles.length > 0) {
                 var brkLine = fmtLoc(L.warn_impose_broken, sourceState.brokenFiles.length, sourceState.brokenFiles.slice(0, 5).join(", "));
                 confirmItems.push(brkLine.replace(/^[•\s]+/, ""));
+            }
+            if (p.sidesIdx > 0 && sourceState.isFaceBackFolders && sourceState.unmatchedFaceFiles && sourceState.unmatchedFaceFiles.length > 0) {
+                confirmItems.push(fmtLoc(L.warn_unmatched_backs, sourceState.unmatchedFaceFiles.length, sourceState.unmatchedFaceFiles.slice(0, 5).join(", ")));
             }
             if (!plan.isMultiSize && sourceState.mismatchedFiles.length > 0) {
                 var misLine = fmtLoc(L.warn_impose_mismatch, sourceState.mismatchedFiles.length, sourceState.mismatchedFiles.slice(0, 5).join(", "));
